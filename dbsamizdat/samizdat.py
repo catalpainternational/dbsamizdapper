@@ -115,18 +115,24 @@ class Samizdat(ProtoSamizdat):
         return comment
 
     @classmethod
-    def create(cls):
+    def template_substitutions(cls) -> dict[str, str]:
         """
-        SQL to create this DB object
+        What ${preamble}, ${postamble} and ${samizdatname} stand for in sql_template
         """
         _AS = "" if cls.entity_type.name == "TABLE" else " AS "
         opts = ["UNLOGGED "] if getattr(cls, "unlogged", False) else []
-        subst = {
+        return {
             "preamble": f"""CREATE {" ".join(opts)}{cls.entity_type.value} {cls.db_object_identity()}{_AS}""",
             "postamble": "WITH NO DATA" if sd_is_matview(cls) else "",
             "samizdatname": cls.db_object_identity(),
         }
-        return Template(cls.get_sql_template()).safe_substitute(subst)
+
+    @classmethod
+    def create(cls):
+        """
+        SQL to create this DB object
+        """
+        return Template(cls.get_sql_template()).safe_substitute(cls.template_substitutions())
 
     @classmethod
     def drop(cls, if_exists=False):
@@ -247,12 +253,11 @@ class SamizdatFunction(Samizdat):
         return getattr(cls, "function_arguments", cls.function_arguments_signature)
 
     @classmethod
-    def create(cls):
-        subst = {
+    def template_substitutions(cls) -> dict[str, str]:
+        return {
             "preamble": f"CREATE {cls.entity_type.value} {cls.creation_identity()}",
             "samizdatname": cls.db_object_identity(),
         }
-        return Template(cls.get_sql_template()).safe_substitute(subst)
 
     @classmethod
     def head_id(cls):
@@ -307,13 +312,12 @@ class SamizdatTrigger(Samizdat):
         return {FQTuple.fqify(n) for n in cls.deps_on_unmanaged | {cls.on_table}}
 
     @classmethod
-    def create(cls):
+    def template_substitutions(cls) -> dict[str, str]:
         target_table = FQTuple.fqify(cls.on_table).db_object_identity()
-        subst = {
+        return {
             "preamble": f"""CREATE {cls.entity_type.value} "{cls.get_name()}" {cls.condition} ON {target_table}""",
             "samizdatname": cls.get_name(),
         }
-        return Template(cls.get_sql_template()).safe_substitute(subst)
 
     @classmethod
     def drop(cls, if_exists=False):

@@ -7,6 +7,7 @@ and verifies correct SQL generation and database creation.
 
 import pytest
 
+from dbsamizdat.exceptions import FunctionSignatureError
 from dbsamizdat.runner import cmd_sync, get_cursor
 from dbsamizdat.samizdat import SamizdatFunction, SamizdatTable
 
@@ -436,3 +437,49 @@ def test_definition_hash_consistency():
     # Different functions should have different hashes
     hash3 = FunctionWithParamsOptionB.definition_hash()
     assert hash1 != hash3
+
+
+class OptionAMissingSignature(SamizdatFunction):
+    """Option A with parameters, but function_arguments_signature left at its default ("")"""
+
+    sql_template = """
+        CREATE FUNCTION "public"."OptionAMissingSignature"(n integer)
+        RETURNS integer AS $BODY$ SELECT n + 1 $BODY$ LANGUAGE sql;
+    """
+
+
+@pytest.mark.integration
+def test_signing_recovers_the_real_signature_from_the_database(clean_db):
+    """
+    Signing comments on "OptionAMissingSignature"(), which does not exist. The executor
+    then looks the function up by name, finds the one real signature, and signs that.
+    """
+    cmd_sync(clean_db, [OptionAMissingSignature])
+
+    with get_cursor(clean_db) as cursor:
+        cursor.execute(
+            "SELECT obj_description('\"public\".\"OptionAMissingSignature\"(integer)'::regprocedure, 'pg_proc')"
+        )
+        comment = cursor.fetchone()[0]
+    assert comment.startswith('{"dbsamizdat"')
+
+
+class Twice(SamizdatFunction):
+    sql_template = """
+        CREATE FUNCTION "public"."Twice"(n integer)
+        RETURNS integer AS $BODY$ SELECT n * 2 $BODY$ LANGUAGE sql;
+    """
+
+
+@pytest.mark.integration
+def test_signing_with_several_candidates_lists_them(clean_db):
+    """With two functions of that name, the executor cannot choose, so it says what it found"""
+    with get_cursor(clean_db) as cursor:
+        cursor.execute('CREATE FUNCTION "public"."Twice"(t text) RETURNS text AS $B$ SELECT t || t $B$ LANGUAGE sql')
+    try:
+        with pytest.raises(FunctionSignatureError) as raised:
+            cmd_sync(clean_db, [Twice])
+        assert sorted(raised.value.candidate_arguments) == ["n integer", "t text"]
+    finally:
+        with get_cursor(clean_db) as cursor:
+            cursor.execute('DROP FUNCTION IF EXISTS "public"."Twice"(text)')
