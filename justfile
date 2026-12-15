@@ -54,6 +54,8 @@ test pg=default_pg py=default_py *args:
     set -euo pipefail
     just db-up {{ pg }}
     trap 'just db-down {{ pg }}' EXIT
+    # Other Pythons get their own environment, so .venv stays on the default one
+    if [ "{{ py }}" != "{{ default_py }}" ]; then export UV_PROJECT_ENVIRONMENT=".venvs/py{{ py }}"; fi
     DB_PORT=$((5400 + {{ pg }})) uv run --python {{ py }} --all-groups --all-extras pytest {{ args }}
 
 # Run the tests against an already running PostgreSQL <pg> (see db-up)
@@ -109,5 +111,5 @@ ci: lint format-check typecheck
 
 # Remove caches and reports
 clean:
-    rm -rf .pytest_cache htmlcov .coverage coverage.xml .ruff_cache
+    rm -rf .pytest_cache htmlcov .coverage coverage.xml .ruff_cache .venvs
     find . -type d -name __pycache__ -prune -exec rm -r {} +

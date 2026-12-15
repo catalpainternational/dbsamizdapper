@@ -75,6 +75,7 @@ line-length = 119
 target-version = "py313"
 exclude = [
     ".venv",
+    ".venvs",
     "__pycache__",
     ".git",
     ".pytest_cache",
