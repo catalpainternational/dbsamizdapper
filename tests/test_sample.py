@@ -432,3 +432,20 @@ def test_autorefresh_triggers_on_a_shared_table_are_numbered_in_dependency_order
         "t00001_1_autorefresh__on__orders",
         "t00002_0_autorefresh__on__orders",
     ]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("spelling", ["class", "tuple", "string"])
+def test_a_samizdat_declared_as_unmanaged_is_refused(spelling):
+    """deps_on_unmanaged is for objects dbsamizdat does not create; a samizdat there is a mistake"""
+    from dbsamizdat.exceptions import TypeConfusionError
+
+    class Managed(SamizdatView):
+        sql_template = "${preamble} SELECT 1 ${postamble}"
+
+    class Reader(SamizdatView):
+        deps_on_unmanaged = {{"class": Managed, "tuple": ("public", "Managed"), "string": "Managed"}[spelling]}
+        sql_template = "${preamble} SELECT 1 ${postamble}"
+
+    with pytest.raises(TypeConfusionError, match="Managed"):
+        sanity_check({Managed, Reader})
