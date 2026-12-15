@@ -49,6 +49,9 @@ dev = [
     "ruff>=0.17.7",
     "ty>=1.4.0",
 ]
+docs = [
+    "zensical>=0.1.6",
+]
 
 testing = [
     "pytest>=9.0",
@@ -83,7 +86,7 @@ exclude = [
     "dist",
     "build",
     "*.egg-info",
-    "*.md",  # the old Markdown files are replaced wholesale by the docs site
+    "docs/original-readme.md",  # kept as it was written
 ]
 
 [tool.ruff.lint]

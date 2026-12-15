@@ -1,5 +1,5 @@
 """
-Tests for Best Practices and Common Patterns documented in USAGE.md.
+Tests for Best Practices and Common Patterns documented in docs/.
 
 This test file verifies that all examples in the "Best Practices and Common Patterns"
 section work correctly and can be used as reference implementations.
@@ -18,7 +18,7 @@ from dbsamizdat.samizdat import (
 
 
 class SimpleFunction(SamizdatFunction):
-    """Function with no parameters - Pattern 1 from USAGE.md"""
+    """Function with no parameters - Pattern 1 (from the guide in docs/)"""
 
     function_arguments_signature = ""  # No parameters
     sql_template = """
@@ -59,7 +59,7 @@ def test_pattern1_simple_function_creation(clean_db):
 
 
 class GreetFunction(SamizdatFunction):
-    """Function with parameters - Pattern 2 from USAGE.md"""
+    """Function with parameters - Pattern 2 (from the guide in docs/)"""
 
     function_arguments_signature = "name TEXT, age INTEGER"
     sql_template = """
@@ -109,7 +109,7 @@ def test_pattern2_function_with_params_creation(clean_db):
 
 
 class MyTable(SamizdatTable):
-    """Table for trigger example - Pattern 3 from USAGE.md"""
+    """Table for trigger example - Pattern 3 (from the guide in docs/)"""
 
     sql_template = """
         ${preamble}
@@ -123,7 +123,7 @@ class MyTable(SamizdatTable):
 
 
 class UpdateTimestampFunction(SamizdatFunction):
-    """Function that updates timestamp - Pattern 3 from USAGE.md"""
+    """Function that updates timestamp - Pattern 3 (from the guide in docs/)"""
 
     function_arguments_signature = ""
     sql_template = """
@@ -140,7 +140,7 @@ class UpdateTimestampFunction(SamizdatFunction):
 
 
 class UpdateTimestampTrigger(SamizdatTrigger):
-    """Trigger that calls the update timestamp function - Pattern 3 from USAGE.md"""
+    """Trigger that calls the update timestamp function - Pattern 3 (from the guide in docs/)"""
 
     on_table = MyTable  # Can be class, tuple, or string
     condition = "BEFORE UPDATE"
@@ -249,7 +249,7 @@ def test_pattern3_trigger_on_table_formats():
 
 
 class MultiFunctionTable(SamizdatTable):
-    """Table for multi-function example - Pattern 4 from USAGE.md"""
+    """Table for multi-function example - Pattern 4 (from the guide in docs/)"""
 
     sql_template = """
         ${preamble}
@@ -263,7 +263,7 @@ class MultiFunctionTable(SamizdatTable):
 
 
 class ValidateNameFunction(SamizdatFunction):
-    """Function to validate name - Pattern 4 from USAGE.md"""
+    """Function to validate name - Pattern 4 (from the guide in docs/)"""
 
     function_arguments_signature = "name_value TEXT"
     sql_template = """
@@ -279,7 +279,7 @@ class ValidateNameFunction(SamizdatFunction):
 
 
 class LogChangeFunction(SamizdatFunction):
-    """Function to log changes - Pattern 4 from USAGE.md"""
+    """Function to log changes - Pattern 4 (from the guide in docs/)"""
 
     function_arguments_signature = ""
     sql_template = """
@@ -297,7 +297,7 @@ class LogChangeFunction(SamizdatFunction):
 
 
 class ValidateAndLogTrigger(SamizdatTrigger):
-    """Trigger that uses multiple functions - Pattern 4 from USAGE.md"""
+    """Trigger that uses multiple functions - Pattern 4 (from the guide in docs/)"""
 
     on_table = MultiFunctionTable
     condition = "BEFORE INSERT OR UPDATE"
