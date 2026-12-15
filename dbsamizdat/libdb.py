@@ -1,6 +1,5 @@
 import warnings
 from collections.abc import Iterable
-from enum import IntFlag
 from json import loads as jsonloads
 from typing import NamedTuple
 
@@ -11,15 +10,6 @@ from . import SamizdatFunction, SamizdatMaterializedView, SamizdatTable, Samizda
 from .samtypes import Cursor, entitypes
 
 COMMENT_MAGIC = """{"dbsamizdat": {"version":"""
-
-
-class DBObjectType(IntFlag):
-    SAMIZDAT = 1
-    FOREIGN = 2
-
-
-type name = str
-type hash_ = str
 
 
 class StateTuple(NamedTuple):

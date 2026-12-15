@@ -1,4 +1,7 @@
+from .exceptions import sqlfmt
 from .samtypes import FQTuple
+
+__all__ = ["nodenamefmt", "sqlfmt"]
 
 
 def nodenamefmt(node) -> str:
@@ -17,7 +20,3 @@ def nodenamefmt(node) -> str:
             return f"{identifier}({args[0]})"
         return identifier
     return str(node)  # a Samizdat class, which prints as its name (see SamizdatMeta)
-
-
-def sqlfmt(sql: str):
-    return "\n".join("\t\t" + line for line in sql.splitlines())

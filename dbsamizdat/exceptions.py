@@ -69,7 +69,7 @@ def _detect_error_pattern(error_msg: str, sql: str) -> str | None:
         )
 
     # Invalid template variable pattern
-    if 'syntax error at or near "$"' in error_lower or 'syntax error at or near "$"' in error_lower:
+    if 'syntax error at or near "$"' in error_lower:
         return (
             "Invalid template variable: An unsubstituted template variable ($...) was found in the SQL. "
             "Check that all template variables (${preamble}, ${postamble}, ${samizdatname}) are properly used."
