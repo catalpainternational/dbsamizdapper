@@ -23,7 +23,7 @@ def refresh(
     belownodes: Iterable[str | tuple | Samizdat] = (),
     samizdatmodules: tuple = (),
 ):
-    """Refresh materialized views, in dependency order, optionally restricted to views depending directly or transitively on any of the DB objects specified in `belownodes`."""  # noqa: E501
+    """Refresh materialized views, in dependency order, optionally restricted to views depending directly or transitively on any of the DB objects specified in `belownodes`."""
     args = ArgType(
         **_CMD_ARG_DEFAULTS,
         dbconn=dbconn,

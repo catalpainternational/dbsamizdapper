@@ -69,7 +69,9 @@ class Samizdat(ProtoSamizdat):
             return implanted
 
         # Compute hash from template and identity
-        return md5("|".join([cls.get_sql_template(), cls.db_object_identity()]).encode("utf-8")).hexdigest()
+        return md5(
+            "|".join([cls.get_sql_template(), cls.db_object_identity()]).encode("utf-8"), usedforsecurity=False
+        ).hexdigest()
 
     @classmethod
     def fqdeps_on(cls):
@@ -132,7 +134,7 @@ class Samizdat(ProtoSamizdat):
         SQL to drop object. Cascade because we have no idea about the dependency tree.
         """
         return (
-            f"""DROP {cls.entity_type.value} {"IF EXISTS" if if_exists else ""} {cls.db_object_identity()} CASCADE;"""  # noqa: E501
+            f"""DROP {cls.entity_type.value} {"IF EXISTS" if if_exists else ""} {cls.db_object_identity()} CASCADE;"""
         )
 
     @classmethod
@@ -236,7 +238,8 @@ class SamizdatFunction(Samizdat):
                     cls.db_object_identity(),
                     cls.creation_identity(),
                 ]
-            ).encode("utf-8")
+            ).encode("utf-8"),
+            usedforsecurity=False,  # a fingerprint of the definition, not a security measure
         ).hexdigest()
 
     @classmethod
@@ -347,8 +350,6 @@ class SamizdatWithSidekicks(Samizdat, HasSidekicks, HasRefreshTriggers):
     This class is here for mypy detection of sidekicks function
     """
 
-    pass
-
 
 class SamizdatMaterializedView(SamizdatWithSidekicks):
     entity_type = entitypes.MATVIEW
@@ -458,7 +459,7 @@ class SamizdatQuerySet(Samizdat):
         """
         Returns the query, as a string
         """
-        from django.db import connection  # noqa: F811
+        from django.db import connection
 
         with connection.cursor() as c:
             query: bytes | str = c.mogrify(*queryset.query.sql_with_params())

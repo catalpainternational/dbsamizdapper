@@ -50,7 +50,7 @@ def get_cursor(args: ArgType) -> Generator[Cursor]:
         cursor = connections[args.dbconn].cursor().cursor
 
     elif dburl and find_spec("psycopg"):
-        import psycopg  # noqa: F811
+        import psycopg
 
         conn = psycopg.connect(dburl)
         cursor = psycopg.ClientCursor(conn)

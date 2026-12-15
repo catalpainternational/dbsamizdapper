@@ -7,6 +7,7 @@ This module contains argument parsing and the main entry point:
 """
 
 import argparse
+import sys
 import typing
 
 from ..exceptions import SamizdatException
@@ -47,12 +48,12 @@ def augment_argument_parser(p: "ArgumentParser", in_django=False, log_rather_tha
                 "dbconn",
                 nargs="?",
                 default="default",
-                help="Django DB connection key (default:'default'). If you don't know what this is, then you don't need it.",  # noqa: E501
+                help="Django DB connection key (default:'default'). If you don't know what this is, then you don't need it.",
             )
         else:
             parser.add_argument(
                 "dburl",
-                help="PostgreSQL DB connection string. Trivially, this might be 'postgresql:///mydbname'. See https://www.postgresql.org/docs/14/static/libpq-connect.html#id-1.7.3.8.3.6 .",  # noqa: E501
+                help="PostgreSQL DB connection string. Trivially, this might be 'postgresql:///mydbname'. See https://www.postgresql.org/docs/14/static/libpq-connect.html#id-1.7.3.8.3.6 .",
             )
 
     def add_txdiscipline_argument(parser):
@@ -65,17 +66,15 @@ def augment_argument_parser(p: "ArgumentParser", in_django=False, log_rather_tha
                 txstyle.DRYRUN.value,
             ),
             default=txstyle.CHECKPOINT.value,
-            help=f"""Transaction discipline. The "{txstyle.CHECKPOINT.value}" level commits after every dbsamizdat-level action. The safe default of "{txstyle.JUMBO.value}" creates one large transaction. "{txstyle.DRYRUN.value}" also creates one large transaction, but rolls it back.""",  # noqa: E501
+            help=f"""Transaction discipline. The "{txstyle.CHECKPOINT.value}" level commits after every dbsamizdat-level action. The safe default of "{txstyle.JUMBO.value}" creates one large transaction. "{txstyle.DRYRUN.value}" also creates one large transaction, but rolls it back.""",
         )
 
     p.set_defaults(
-        **{
-            "func": lambda whatevs: p.print_help(),
-            "in_django": in_django,
-            "log_rather_than_print": log_rather_than_print,
-            "samizdatmodules": [],
-            "verbosity": 1,
-        }
+        func=lambda whatevs: p.print_help(),
+        in_django=in_django,
+        log_rather_than_print=log_rather_than_print,
+        samizdatmodules=[],
+        verbosity=1,
     )
     if not in_django:
         p.add_argument(
@@ -109,7 +108,7 @@ def augment_argument_parser(p: "ArgumentParser", in_django=False, log_rather_tha
 
     p_diff = subparsers.add_parser(
         "diff",
-        help="Show differences between dbsamizdat state and database state. Exits nonzero if any are found: 101 when there are excess DB-side objects, 102 if there are excess python-side objects, 103 if both sides have excess objects.",  # noqa: E501
+        help="Show differences between dbsamizdat state and database state. Exits nonzero if any are found: 101 when there are excess DB-side objects, 102 if there are excess python-side objects, 103 if both sides have excess objects.",
     )
     p_diff.set_defaults(func=cmd_diff)
     add_dbarg_argument(p_diff)
@@ -147,17 +146,15 @@ def main():
         $ python -m dbsamizdat.runner refresh postgresql:///mydb --belownodes users
         $ python -m dbsamizdat.runner nuke postgresql:///mydb
     """
-    p = argparse.ArgumentParser(
-        description="dbsamizdat, the blissfully naive PostgreSQL database object manager."  # noqa: E501
-    )
+    p = argparse.ArgumentParser(description="dbsamizdat, the blissfully naive PostgreSQL database object manager.")
     augment_argument_parser(p, log_rather_than_print=False)
     args = p.parse_args()
     try:
         args.func(args)
     except SamizdatException as argh:
-        exit(f"\n\n\nFATAL: {argh}")
+        sys.exit(f"\n\n\nFATAL: {argh}")
     except KeyboardInterrupt:
-        exit("\nInterrupted.")
+        sys.exit("\nInterrupted.")
 
 
 if __name__ == "__main__":

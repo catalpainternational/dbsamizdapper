@@ -16,7 +16,7 @@ from dbsamizdat.samizdat import (
     SamizdatTable,
     SamizdatTrigger,
 )
-from dbsamizdat.samtypes import entitypes  # noqa: F401
+from dbsamizdat.samtypes import entitypes
 
 # ==================== Test Trigger Definitions ====================
 

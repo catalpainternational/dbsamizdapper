@@ -1,3 +1,4 @@
+import sys
 from argparse import Namespace
 
 from django.core.management.base import BaseCommand
@@ -10,7 +11,7 @@ class Command(BaseCommand):
     help = "Play nice with dbsamizdat."
 
     def create_parser(self, *args, **kwargs):
-        return super().create_parser(*args, **{**kwargs, **{"conflict_handler": "resolve"}})
+        return super().create_parser(*args, **{**kwargs, "conflict_handler": "resolve"})
 
     def add_arguments(self, parser):
         augment_argument_parser(parser, in_django=True, log_rather_than_print=False)
@@ -19,6 +20,6 @@ class Command(BaseCommand):
         try:
             options["func"](Namespace(**options))
         except SamizdatException as argh:
-            exit(f"\n\n\nFATAL: {argh}")
+            sys.exit(f"\n\n\nFATAL: {argh}")
         except KeyboardInterrupt:
-            exit("\nInterrupted.")
+            sys.exit("\nInterrupted.")

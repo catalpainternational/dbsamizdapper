@@ -151,7 +151,7 @@ def dbinfo_to_class(info: StateTuple) -> type[Samizdat]:
     }
 
     entity_type = entitypes[info.objecttype]
-    classfields: dict[str, None | str | tuple[str, str]] = {
+    classfields: dict[str, str | tuple[str, str] | None] = {
         "schema": info.schemaname,
         "implanted_hash": str(info.definition_hash),
     }

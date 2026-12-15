@@ -175,7 +175,6 @@ class TestDjangoDatabase:
         """Test extracting SQL from Django QuerySet"""
         # This would require full Django setup with migrations
         # Skipped to avoid test hangs
-        pass
 
 
 @pytest.mark.django
