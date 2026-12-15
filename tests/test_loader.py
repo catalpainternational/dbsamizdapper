@@ -1,5 +1,6 @@
 """Tests for the samizdat loader module"""
 
+import sys
 from importlib import import_module
 
 import pytest
@@ -178,3 +179,48 @@ def test_load_from_multiple_modules(module_name):
         assert hasattr(sd, "entity_type")
         assert hasattr(sd, "create")
         assert hasattr(sd, "drop")
+
+
+@pytest.fixture
+def broken_app(tmp_path, monkeypatch):
+    """An importable app whose dbsamizdat_defs raises while being imported"""
+    package = tmp_path / "broken_defs_app"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    (package / "dbsamizdat_defs.py").write_text("raise RuntimeError('typo in the defs')\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    yield "broken_defs_app"
+    for name in ("broken_defs_app", "broken_defs_app.dbsamizdat_defs"):
+        sys.modules.pop(name, None)
+
+
+def test_an_error_in_an_apps_defs_is_raised_not_swallowed(broken_app):
+    """
+    Swallowing it made sync see no samizdats and drop every managed object, reporting success.
+    """
+    with pytest.raises(RuntimeError, match="typo in the defs"):
+        list(samizdats_in_app(broken_app))
+
+
+@pytest.mark.parametrize(
+    "app",
+    [
+        "tests",  # a package without dbsamizdat_defs
+        "django.contrib.contenttypes.apps.ContentTypesConfig",  # an AppConfig path, not a package
+        "no_such_package_anywhere",
+    ],
+)
+def test_apps_without_defs_are_skipped(app):
+    assert list(samizdats_in_app(app)) == []
+
+
+@pytest.mark.django
+def test_an_error_in_a_listed_module_is_raised_not_swallowed(django_setup, broken_app, monkeypatch):
+    from django.conf import settings
+
+    from dbsamizdat.loader import autodiscover_samizdats
+
+    monkeypatch.setattr(settings, "DBSAMIZDAT_MODULES", [f"{broken_app}.dbsamizdat_defs"], raising=False)
+
+    with pytest.raises(RuntimeError, match="typo in the defs"):
+        list(autodiscover_samizdats())

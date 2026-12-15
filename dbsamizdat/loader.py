@@ -87,14 +87,13 @@ def samizdats_in_app(app_name: str):
     Returns the samizdat instances in a given app_name
     """
     module_name = f"{app_name}.{AUTOLOAD_MODULENAME}"
-    if find_spec(module_name):
-        try:
-            module = import_module(module_name)
-            yield from samizdats_in_module(module)
-        except ImportError as e:
-            logger.warning("Failed to import %s: %s", module_name, e)
-        except Exception as e:
-            logger.warning("Error loading samizdats from %s: %s", module_name, e)
+    try:
+        has_defs = find_spec(module_name) is not None
+    except ModuleNotFoundError:  # not an importable package, e.g. a path to an AppConfig
+        return
+    # An error inside the module is raised: skipping it would make sync drop every object it defines
+    if has_defs:
+        yield from samizdats_in_module(import_module(module_name))
 
 
 def autodiscover_samizdats():
@@ -115,17 +114,14 @@ def autodiscover_samizdats():
         logger.warning("Django not available, skipping autodiscovery")
         return
 
-    # First, discover from installed apps
-    for app in settings.INSTALLED_APPS:
+    # First, discover from installed apps, by package name (an entry may be an AppConfig path)
+    from django.apps import apps
+
+    app_names = [config.name for config in apps.get_app_configs()] if apps.ready else settings.INSTALLED_APPS
+    for app in app_names:
         yield from samizdats_in_app(app)
 
-    # Then, include modules from DBSAMIZDAT_MODULES setting
-    django_sdmodules = getattr(settings, "DBSAMIZDAT_MODULES", [])
-    for sdmod in django_sdmodules:
-        try:
-            module = import_module(sdmod)
-            yield from samizdats_in_module(module)
-        except ImportError as e:
-            logger.warning("Failed to import DBSAMIZDAT_MODULES entry %s: %s", sdmod, e)
-        except Exception as e:
-            logger.warning("Error loading samizdats from DBSAMIZDAT_MODULES entry %s: %s", sdmod, e)
+    # Then, include modules from DBSAMIZDAT_MODULES setting; these are named explicitly, so
+    # failing to import one is an error
+    for sdmod in getattr(settings, "DBSAMIZDAT_MODULES", []):
+        yield from samizdats_in_module(import_module(sdmod))
