@@ -22,11 +22,11 @@ def gen_autorefresh_edges(
     samizdats: Iterable[Samizdat],
 ):
     """
-    R
+    Edges from each table whose changes refresh a materialized view, to that view
     """
     for sd in samizdats:
-        if hasattr(sd, "refresh_triggers"):
-            yield (sd, sd.fq())
+        for table in getattr(sd, "fqrefresh_triggers", set)():
+            yield (table, sd.fq())
 
 
 def gen_unmanaged_edges(samizdats: Iterable[Samizdat]):

@@ -202,3 +202,33 @@ def test_dot_complex_dependency_graph():
     assert "->" in dot_str
     # Should have rank information
     assert "rank" in dot_str.lower()
+
+
+@pytest.mark.unit
+def test_dot_names_nodes_and_edges_by_db_name():
+    """Nodes and edges use the same readable names, so the graph is connected"""
+
+    class Base(SamizdatView):
+        sql_template = "${preamble} SELECT 1 ${postamble}"
+
+    class Child(SamizdatView):
+        schema = "reports"
+        deps_on = {Base}
+        sql_template = "${preamble} SELECT 1 ${postamble}"
+
+    lines = "\n".join(dot([Base, Child])).splitlines()
+
+    assert '"Base" [shape=box fillcolor=grey]' in lines
+    assert '"reports.Child" [shape=box fillcolor=grey]' in lines
+    assert '"Base" -> "reports.Child"' in lines
+
+
+@pytest.mark.unit
+def test_dot_autorefresh_edge_runs_from_table_to_matview():
+    class Totals(SamizdatMaterializedView):
+        refresh_triggers = {("public", "orders")}
+        sql_template = "${preamble} SELECT 1 ${postamble}"
+
+    lines = "\n".join(dot([Totals])).splitlines()
+
+    assert any(line.startswith('"orders" -> "Totals" [arrowhead="dot"') for line in lines)
