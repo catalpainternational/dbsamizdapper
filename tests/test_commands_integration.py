@@ -443,3 +443,27 @@ def test_cmd_sync_with_dryrun_transaction(clean_db):
         """)
         # Dryrun should not create anything
         assert cursor.fetchone()[0] == 0
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("synced", "compared", "exit_code"),
+    [
+        (["sample_app.dbsamizdat_defs"], ["sample_app.dbsamizdat_defs"], 0),
+        (["sample_app.dbsamizdat_defs"], ["tests.test_modules"], 101),  # only the DB has objects
+        ([], ["sample_app.dbsamizdat_defs"], 102),  # only the code has objects
+        (["sample_app.dbsamizdat_defs"], ["sample_app.test_samizdats"], 103),  # both have extras
+    ],
+)
+def test_cmd_diff_exit_code_says_which_side_differs(clean_db, synced, compared, exit_code):
+    """`dbsamizdat diff` exits 101, 102 or 103 as its --help promises, and 0 when in step"""
+    args = clean_db
+    if synced:
+        args.samizdatmodules = synced
+        cmd_sync(args)
+    args.samizdatmodules = compared
+
+    with pytest.raises(SystemExit) as exited:
+        cmd_diff(args)
+
+    assert exited.value.code == exit_code
