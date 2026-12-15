@@ -7,7 +7,7 @@ This module handles database connections and transaction management:
 """
 
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from importlib.util import find_spec
 from typing import Any, Literal, cast
 
@@ -67,7 +67,14 @@ def get_cursor(args: ArgType) -> Generator[Cursor]:
     db_cursor = cast("Cursor", cursor)
     try:
         db_cursor.execute("BEGIN;")
-        yield db_cursor
+        try:
+            yield db_cursor
+        except BaseException:
+            # Django keeps its connection open after we are done, so leave it usable.
+            # A dead connection must not hide the error that got us here.
+            with suppress(Exception):
+                db_cursor.execute("ROLLBACK;")
+            raise
         txi_finalize(db_cursor, getattr(args, "txdiscipline", "dryrun"))
     finally:
         cursor.close()
