@@ -51,10 +51,10 @@ def unmanaged_refs(samizdats: Iterable[Samizdat | SamizdatWithSidekicks]):
     """
     set_of_refs = set()
     for sd in samizdats:
-        if hasattr(sd, "fqrefresh_triggers"):
-            set_of_refs.update(sd.fqrefresh_triggers())
-        if hasattr(sd, "fqdeps_on_unmanaged"):
-            set_of_refs.update(sd.fqdeps_on_unmanaged())
+        if callable(fqrefresh_triggers := getattr(sd, "fqrefresh_triggers", None)):
+            set_of_refs.update(fqrefresh_triggers())
+        if callable(fqdeps_on_unmanaged := getattr(sd, "fqdeps_on_unmanaged", None)):
+            set_of_refs.update(fqdeps_on_unmanaged())
     return set_of_refs
 
 

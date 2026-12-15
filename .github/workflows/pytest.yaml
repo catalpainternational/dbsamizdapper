@@ -2,6 +2,7 @@ name: CI
 
 # Kept small to save Actions minutes: one job, Python 3.13, PostgreSQL 18 (the version
 # partisipa production runs). Draft pull requests do not run; marking one ready does.
+# `just test-matrix` covers the other Python and PostgreSQL versions locally.
 
 on:
   push:
@@ -33,24 +34,23 @@ jobs:
           --health-timeout 5s
           --health-retries 10
         ports:
-          - 5435:5432
+          - 5432:5432
 
     env:
-      DB_URL: postgresql://postgres@localhost:5435/postgres
+      DB_URL: postgresql://postgres@localhost:5432/postgres
+      DB_PORT: "5432"
 
     steps:
-      - uses: actions/checkout@v4
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.13"
-      - name: Install dependencies
-        run: uv sync --group dev --group testing --extra django
-      - name: Lint with ruff
+      - run: uv sync --locked --all-groups --all-extras
+      - name: Lint
         run: uv run ruff check .
-      - name: Format check with ruff
+      - name: Format
         run: uv run ruff format --check .
-      - name: Type check with mypy
-        run: uv run mypy dbsamizdat
-      - name: Test with pytest
+      - name: Type check
+        run: uv run ty check
+      - name: Test
         run: uv run pytest

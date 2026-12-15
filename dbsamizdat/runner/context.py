@@ -6,17 +6,17 @@ This module handles database connections and transaction management:
 - txi_finalize: Transaction finalization (commit/rollback)
 """
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from importlib.util import find_spec
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from ..samtypes import Cursor
 from .types import ArgType
 
 
 @contextmanager
-def get_cursor(args: ArgType) -> Iterator[Cursor]:
+def get_cursor(args: ArgType) -> Generator[Cursor]:
     """
     Get a database cursor with automatic transaction management.
 
@@ -64,10 +64,11 @@ def get_cursor(args: ArgType) -> Iterator[Cursor]:
     else:
         raise NotImplementedError("Required: a Django project or psycopg[2] and a DB url")
 
+    db_cursor = cast("Cursor", cursor)
     try:
-        cursor.execute("BEGIN;")
-        yield cursor
-        txi_finalize(cursor, getattr(args, "txdiscipline", "dryrun"))
+        db_cursor.execute("BEGIN;")
+        yield db_cursor
+        txi_finalize(db_cursor, getattr(args, "txdiscipline", "dryrun"))
     finally:
         cursor.close()
         if conn is not None:

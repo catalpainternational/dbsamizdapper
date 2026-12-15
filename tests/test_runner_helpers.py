@@ -379,9 +379,9 @@ def test_get_sds_in_django_with_explicit_modules_overrides_dbsamizdat_modules(dj
         assert AView in result, "Should include samizdats from explicit modules"
         assert ExampleTable in result, "Should include samizdats from explicit modules"
         # DBSAMIZDAT_MODULES should be ignored when explicit modules are provided
-        assert (
-            DealFruitView not in result
-        ), "Should not include samizdats from DBSAMIZDAT_MODULES when explicit modules provided"
+        assert DealFruitView not in result, (
+            "Should not include samizdats from DBSAMIZDAT_MODULES when explicit modules provided"
+        )
     finally:
         # Restore original setting
         if original_modules:

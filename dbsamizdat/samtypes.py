@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable  # noqa: TC003
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 from dbsamizdat.exceptions import UnsuitableNameError
 
@@ -87,13 +87,11 @@ class FQTuple:
             # If tuple length is not 1, 2, or 3, raise error
             raise ValueError(f"Tuple must have 1, 2, or 3 elements, got {len(arg)}")
 
-        if hasattr(arg, "fq"):
-            """
-            Convert a Samizdat like instance
-            """
-            return arg.fq()
+        if callable(fq := getattr(arg, "fq", None)):
+            # A Samizdat-like class or instance
+            return fq()
 
-        if hasattr(arg, "_meta"):
+        if isinstance(arg, DjangoModelLike):
             # If a django-like instance with a `_meta` prop is provided
             # use its db_table to determine a fully qualified name
             return cls.fqify(arg._meta.db_table)
@@ -220,7 +218,7 @@ class ProtoSamizdat(HasFQ, HasGetName, SqlGeneration):
                     "Use 'implanted_hash' instead of calling get_sql_template()."
                 )
             raise AttributeError(
-                f"Class {cls.__name__} has no 'sql_template' attribute. " "Did you mean: 'get_sql_template'?"
+                f"Class {cls.__name__} has no 'sql_template' attribute. Did you mean: 'get_sql_template'?"
             )
 
         template: sql_query | Callable[[], sql_query] = cls.sql_template
@@ -271,6 +269,7 @@ class DjangoModelMeta(Protocol):
     db_table: str
 
 
+@runtime_checkable
 class DjangoModelLike(Protocol):
     """
     Allow passing a Django model where an "FQIffable" instance is expected
