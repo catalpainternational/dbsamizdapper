@@ -134,16 +134,17 @@ def get_sds(
     if samizdats:
         # Explicit list takes highest precedence
         sds = set(samizdats)
+    elif in_django and not samizdatmodules:
+        # The management command takes no module arguments, so it passes an empty list
+        sds = set(autodiscover_samizdats())
     elif samizdatmodules is not None:
-        # Import modules and discover samizdats within them
-        # Note: Empty list means "no modules" (returns empty set)
+        # Import modules and discover samizdats within them.
+        # Outside Django an empty list means "no modules" (an empty set);
         # None means "not specified" (falls through to autodiscovery)
-        modules = import_samizdat_modules(samizdatmodules)
+        modules = import_samizdat_modules(list(samizdatmodules))
         sds = set()
         for module in modules:
             sds.update(samizdats_in_module(module))
-    elif in_django:
-        sds = set(autodiscover_samizdats())
     else:
         # Autodiscovery: finds all imported Samizdat subclasses
         sds = set(get_samizdats())

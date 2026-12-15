@@ -388,3 +388,17 @@ def test_get_sds_in_django_with_explicit_modules_overrides_dbsamizdat_modules(dj
             settings.DBSAMIZDAT_MODULES = original_modules
         elif hasattr(settings, "DBSAMIZDAT_MODULES"):
             delattr(settings, "DBSAMIZDAT_MODULES")
+
+
+@pytest.mark.django
+def test_get_sds_in_django_with_no_modules_autodiscovers(django_setup):
+    """
+    The management command passes samizdatmodules=[] (it takes no module arguments), and
+    django_api passes (). Both must mean "autodiscover", as they did before 0.1.
+    """
+    from dbsamizdat.runner.helpers import get_sds
+    from sample_app.dbsamizdat_defs import AView, ExampleTable
+
+    for empty in ([], ()):
+        result = set(get_sds(in_django=True, samizdatmodules=empty))
+        assert {AView, ExampleTable} <= result, f"samizdatmodules={empty!r} found nothing"
