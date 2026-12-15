@@ -80,6 +80,21 @@ test-matrix:
         just test "$newest_pg" "$py" -q --no-cov -p no:cacheprovider
     done
 
+# One mutant at a time, as the tests share one database. Results stay in mutants/;
+# `uv run mutmut browse` explores them, `uv run mutmut show <name>` shows one.
+# Mutation testing: change the code in small ways and check that a test fails each time
+mutate pg=default_pg *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just db-up {{ pg }}
+    trap 'just db-down {{ pg }}' EXIT
+    DB_PORT=$((5400 + {{ pg }})) uv run --all-groups --all-extras mutmut run --max-children 1 {{ args }}
+    uv run python scripts/mutation_summary.py
+
+# Per-module table of the last mutation run
+mutate-summary:
+    uv run python scripts/mutation_summary.py
+
 # Lint with ruff
 lint:
     uv run ruff check .
@@ -111,5 +126,5 @@ ci: lint format-check typecheck
 
 # Remove caches and reports
 clean:
-    rm -rf .pytest_cache htmlcov .coverage coverage.xml .ruff_cache .venvs
+    rm -rf mutants .pytest_cache htmlcov .coverage coverage.xml .ruff_cache .venvs
     find . -type d -name __pycache__ -prune -exec rm -r {} +

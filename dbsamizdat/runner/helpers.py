@@ -19,7 +19,6 @@ from ..loader import SamizType, autodiscover_samizdats, get_samizdats, samizdats
 from .types import ArgType
 
 logger = getLogger(__name__)
-PRINTKWARGS = {"file": sys.stderr, "flush": True}
 
 
 def vprint(args: ArgType, *pargs, **pkwargs):
@@ -39,7 +38,8 @@ def vprint(args: ArgType, *pargs, **pkwargs):
     if args.log_rather_than_print:
         logger.info(" ".join(map(str, pargs)))
     elif args.verbosity:
-        print(*pargs, **PRINTKWARGS, **pkwargs)  # type: ignore
+        # sys.stderr is looked up on each call, so redirecting it (as pytest does) works
+        print(*pargs, file=sys.stderr, flush=True, **pkwargs)
 
 
 def timer() -> Generator[float]:
