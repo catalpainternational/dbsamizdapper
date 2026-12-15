@@ -406,3 +406,29 @@ def get_cursor(args):
     from dbsamizdat.runner import get_cursor as _get_cursor
 
     return _get_cursor(args)
+
+
+@pytest.mark.unit
+def test_autorefresh_triggers_on_a_shared_table_are_numbered_in_dependency_order():
+    """
+    Two materialized views refreshed by the same table each get a trigger on it. PostgreSQL
+    fires triggers in name order, so the names are numbered to refresh the inner view first.
+    """
+    from dbsamizdat.runner import get_sds
+
+    class Inner(SamizdatMaterializedView):
+        refresh_triggers = {"orders", "customers"}
+        sql_template = "${preamble} SELECT 1 ${postamble}"
+
+    class Outer(SamizdatMaterializedView):
+        deps_on = {Inner}
+        refresh_triggers = {"orders"}
+        sql_template = "${preamble} SELECT 1 ${postamble}"
+
+    triggers = [str(sd) for sd in get_sds(samizdats=[Outer, Inner]) if sd.entity_type.name == "TRIGGER"]
+
+    assert triggers == [
+        "t00001_0_autorefresh__on__customers",
+        "t00001_1_autorefresh__on__orders",
+        "t00002_0_autorefresh__on__orders",
+    ]

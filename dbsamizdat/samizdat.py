@@ -401,7 +401,7 @@ class SamizdatMaterializedView(SamizdatWithSidekicks):
             )
         triggerfn = next(cls.gen_refresh_triggerfunction(), None)
         if triggerfn:
-            for ix, triggertable in enumerate(cls.fqrefresh_triggers()):
+            for ix, triggertable in enumerate(sorted(cls.fqrefresh_triggers(), key=FQTuple.db_object_identity)):
                 class_name = f"t%.{TRIGGER_DEPCOUNTER_PADDED_WIDTH}d_%d_autorefresh" % (
                     dep_order,
                     ix,
@@ -422,7 +422,7 @@ class SamizdatMaterializedView(SamizdatWithSidekicks):
                 )
 
     @classmethod
-    def sidekicks(cls) -> Iterable[SamizdatFunction | SamizdatTrigger]:
+    def sidekicks(cls, counter: Counter[str] | None = None) -> Iterable[SamizdatFunction | SamizdatTrigger]:
         """
         Yields "functions" and "triggers"
         to help manage this Materialized View
@@ -430,7 +430,8 @@ class SamizdatMaterializedView(SamizdatWithSidekicks):
         if not cls.refresh_triggers:
             return
 
-        counter: Counter[str] = Counter()
+        if counter is None:
+            counter = Counter()
         counter.update({cls.AUTOREFRESHER_COUNTER: 1})
         yield from cls.gen_refresh_triggerfunction()
         yield from cls.gen_refresh_tabletriggers(counter=counter)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, ABCMeta, abstractmethod
+from collections import Counter  # noqa: TC003
 from collections.abc import Callable, Iterable  # noqa: TC003
 from dataclasses import dataclass
 from enum import Enum
@@ -303,7 +304,7 @@ class HasSidekicks(ABC):
 
     @classmethod
     @abstractmethod
-    def sidekicks(cls) -> Iterable[ProtoSamizdat]: ...
+    def sidekicks(cls, counter: Counter[str] | None = None) -> Iterable[ProtoSamizdat]: ...
 
 
 class Mogrifier(Protocol):
