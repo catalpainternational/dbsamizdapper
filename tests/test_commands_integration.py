@@ -485,3 +485,51 @@ def test_cmd_diff_exit_code_says_which_side_differs(clean_db, synced, compared, 
         cmd_diff(args)
 
     assert exited.value.code == exit_code
+
+
+@pytest.mark.integration
+def test_a_failed_checkpoint_sync_leaves_no_empty_materialized_view(clean_db):
+    """
+    With checkpoint, each finished object is committed. A materialized view is created empty
+    and only then refreshed; committing it before the refresh left it empty for good when a
+    later object failed, because the next sync sees it as in step.
+    """
+    from dbsamizdat.exceptions import DatabaseError
+
+    class Filled(SamizdatMaterializedView):
+        sql_template = "${preamble} SELECT 1 AS one ${postamble}"
+
+    class FailsAfterIt(SamizdatView):
+        deps_on = {Filled}
+        sql_template = "${preamble} SELECT * FROM no_such_table ${postamble}"
+
+    clean_db.txdiscipline = "checkpoint"
+    with pytest.raises(DatabaseError):
+        cmd_sync(clean_db, [Filled, FailsAfterIt])
+
+    clean_db.txdiscipline = "jumbo"
+    with get_cursor(clean_db) as cursor:
+        cursor.execute("SELECT ispopulated FROM pg_matviews WHERE matviewname = 'Filled'")
+        assert cursor.fetchall() == [(True,)]
+
+
+@pytest.mark.integration
+def test_a_materialized_view_whose_first_refresh_fails_is_not_left_behind(clean_db):
+    """
+    With checkpoint, a new materialized view is committed only together with its first refresh.
+    If that refresh fails, nothing of it may stay: a signed but empty view looks in step to the
+    next sync, which would then never fill it.
+    """
+    from dbsamizdat.exceptions import DatabaseError
+    from dbsamizdat.libdb import get_dbstate
+
+    class Unfillable(SamizdatMaterializedView):
+        sql_template = "${preamble} SELECT 1 / 0 AS boom ${postamble}"
+
+    clean_db.txdiscipline = "checkpoint"
+    with pytest.raises(DatabaseError, match="refresh failed"):
+        cmd_sync(clean_db, [Unfillable])
+
+    clean_db.txdiscipline = "jumbo"
+    with get_cursor(clean_db) as cursor:
+        assert [state.viewname for state in get_dbstate(cursor)] == []

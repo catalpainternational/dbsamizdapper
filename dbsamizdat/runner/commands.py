@@ -152,16 +152,12 @@ def cmd_sync(args: ArgType, samizdatsIn: list[SamizType] | None = None):
                     continue
                 yield "create", sd, sd.create()
                 yield "sign", sd, sd.sign(cursor)
+                # Fill a new materialized view straight away, so that with checkpoint it is
+                # committed populated: a later sync sees it as in step and would not refresh it
+                if sd_is_matview(sd):
+                    yield "refresh", sd, sd.refresh(concurrent_allowed=False)
 
         executor(creates(), args, cursor, max_namelen=max_namelen, timing=True)
-
-        def refreshes():
-            for sd in filter(sd_is_matview, samizdats):
-                if sd not in db_compare.excess_definedstate:
-                    continue
-                yield "refresh", sd, sd.refresh(concurrent_allowed=False)
-
-        executor(refreshes(), args, cursor, max_namelen=max_namelen, timing=True)
 
 
 def cmd_diff(args: ArgType):
