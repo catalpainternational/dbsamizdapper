@@ -259,12 +259,11 @@ def cmd_nuke(args: ArgType, samizdats: list[SamizType] | None = None):
     with get_cursor(args) as cursor:
 
         def nukes():
-            # If "samizdats" is not defined fetch from the database
-
             if samizdats is not None:
                 yield from (("nuke", sd, sd.drop(if_exists=True)) for sd in samizdats)
+                return
 
-            # If "samizdats" is not defined fetch from the database
+            # No list given: drop everything in the database that carries our signature
             for state in get_dbstate(cursor):
                 if state.commentcontent is None:
                     continue
