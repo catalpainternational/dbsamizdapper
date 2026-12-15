@@ -216,3 +216,40 @@ def test_django_api_sync_refresh_and_nuke(django_setup, clean_db):
 
     nuke()
     assert signed_objects() == []
+
+
+def test_management_command_refresh_below_a_table_finds_the_apps_samizdats(django_setup, clean_db, tmp_path):
+    """
+    `refresh --belownodes` must load the apps' dbsamizdat_defs itself. In a fresh process
+    (as `manage.py` is) nothing else has imported them, and it failed with "Unknown rootnodes".
+    """
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from dbsamizdat.django_api import sync
+
+    sync()
+    script = tmp_path / "refresh_below.py"
+    script.write_text(
+        "import os, django\n"
+        "from django.conf import settings\n"
+        "settings.configure(DATABASES={'default': {'ENGINE': 'django.db.backends.postgresql',\n"
+        "    'NAME': 'postgres', 'USER': 'postgres', 'HOST': 'localhost', 'PORT': os.environ['DB_PORT']}},\n"
+        "    INSTALLED_APPS=['django.contrib.contenttypes', 'dbsamizdat', 'sample_app'])\n"
+        "django.setup()\n"
+        "from django.core.management import call_command\n"
+        "call_command('dbsamizdat', '-v', '0', 'refresh', '--belownodes', 'ExampleTable')\n"
+    )
+    env = {**os.environ, "DB_PORT": os.environ.get("DB_PORT", "5418")}
+    run = subprocess.run(
+        [sys.executable, str(script)],
+        check=False,
+        cwd=Path(__file__).parent.parent,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert (run.returncode, run.stderr.strip().splitlines()[-1:]) == (0, [])

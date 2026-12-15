@@ -58,9 +58,10 @@ def cmd_refresh(args: ArgType):
         if args.belownodes and samizdatmodules == []:
             # Get all samizdats from autodiscovery (without sanity_check to avoid NameClashError)
             from ..libgraph import depsort_with_sidekicks
-            from ..loader import get_samizdats
+            from ..loader import autodiscover_samizdats, get_samizdats
 
-            all_samizdats = set(get_samizdats())
+            # In Django, load the apps' definitions: nothing may have imported them yet
+            all_samizdats = set(autodiscover_samizdats() if args.in_django else get_samizdats())
             # Filter to only those that exist in the database (avoids NameClashError from test classes)
             filtered_samizdats = {sd for sd in all_samizdats if sd.fq() in db_fqs}
             # Now run sanity_check and sorting on the filtered set
