@@ -75,3 +75,26 @@ def test_samizdat_class_str_is_its_db_name():
 
     assert str(Plain) == "Plain"
     assert str(Upper) == "util.Upper(t text)"
+
+
+def test_fqify_reads_schema_name_and_arguments_from_a_triple():
+    from dbsamizdat.samtypes import FQTuple
+
+    assert FQTuple.fqify(("reports", "greet", "name text")) == FQTuple(
+        schema="reports", object_name="greet", args="name text"
+    )
+
+
+@pytest.mark.parametrize("bad", [("public", 3), (None,), ("a", "b", "c", "d")])
+def test_fqify_refuses_a_tuple_it_cannot_read(bad):
+    from dbsamizdat.samtypes import FQTuple
+
+    with pytest.raises(ValueError, match=r"as strings, got \("):
+        FQTuple.fqify(bad)
+
+
+def test_str_of_a_model_base_class_is_its_name():
+    """SamizdatModel has no model of its own to be named after; str() must not fail on it"""
+    from dbsamizdat import SamizdatMaterializedModel, SamizdatModel
+
+    assert [str(SamizdatModel), str(SamizdatMaterializedModel)] == ["SamizdatModel", "SamizdatMaterializedModel"]

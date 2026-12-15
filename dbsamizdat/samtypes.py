@@ -183,7 +183,10 @@ class SamizdatMeta(ABCMeta):
     def __str__(cls: type[HasFQ]) -> str:  # ty: ignore[incompatible-method-override]
         from .util import nodenamefmt
 
-        return nodenamefmt(cls.fq())
+        try:
+            return nodenamefmt(cls.fq())
+        except AttributeError:  # a base class such as SamizdatModel, with no model to be named after
+            return cls.__name__
 
 
 class ProtoSamizdat(HasFQ, HasGetName, SqlGeneration, metaclass=SamizdatMeta):
