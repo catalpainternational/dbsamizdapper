@@ -154,7 +154,7 @@ class DependencyCycleError(SamizdatException):
         self.samizdats = samizdats
 
     def __str__(self):
-        sd_subjects = ", ".join(self.samizdats)
+        sd_subjects = ", ".join(map(str, self.samizdats))
         return f"{sd_subjects} : {self.message}"
 
 
