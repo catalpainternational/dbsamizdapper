@@ -374,3 +374,24 @@ def test_samizdat_table_custom_schema(clean_db, test_schema):
         result = cursor.fetchall()
         assert len(result) == 1
         assert result[0][0] == "test_schema"
+
+
+@pytest.mark.integration
+def test_partitioned_table_is_recognised_on_the_next_sync_and_nuked(clean_db):
+    """A partitioned table was invisible once created: the next sync failed with "already exists"."""
+    from dbsamizdat.libdb import get_dbstate
+    from dbsamizdat.runner import cmd_nuke, cmd_sync, get_cursor
+
+    class PartedByRange(SamizdatTable):
+        sql_template = "${preamble} (id int, k int) PARTITION BY RANGE (k) ${postamble}"
+
+    cmd_sync(clean_db, [PartedByRange])
+    cmd_sync(clean_db, [PartedByRange])  # failed here: CREATE TABLE ... already exists
+
+    with get_cursor(clean_db) as cursor:
+        assert [(s.viewname, s.objecttype) for s in get_dbstate(cursor)] == [("PartedByRange", "TABLE")]
+
+    cmd_nuke(clean_db)
+    with get_cursor(clean_db) as cursor:
+        cursor.execute("SELECT count(*) FROM pg_class WHERE relname = 'PartedByRange'")
+        assert cursor.fetchone() == (0,)
