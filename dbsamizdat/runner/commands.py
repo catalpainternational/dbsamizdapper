@@ -9,6 +9,7 @@ This module contains all the cmd_* command implementations:
 - cmd_printdot: Print dependency graph
 """
 
+import sys
 from collections.abc import Iterable
 
 from ..graphvizdot import dot
@@ -188,7 +189,7 @@ def cmd_diff(args: ArgType):
         db_compare = dbstate_equals_definedstate(cursor, samizdats)
         if db_compare.issame:
             vprint(args, "No differences.")
-            exit(0)
+            sys.exit(0)
 
         max_namelen = max(len(str(ds)) for ds in db_compare.excess_dbstate | db_compare.excess_definedstate)
 
@@ -215,11 +216,11 @@ def cmd_diff(args: ArgType):
     exitflag = 0
 
     if db_compare.excess_dbstate:
-        exitflag | +1
+        exitflag |= 1
     if db_compare.excess_definedstate:
-        exitflag | +2
+        exitflag |= 2
 
-    exit(exitcode + exitflag)
+    sys.exit(exitcode + exitflag)
 
 
 def cmd_printdot(args: ArgType):
@@ -258,12 +259,11 @@ def cmd_nuke(args: ArgType, samizdats: list[SamizType] | None = None):
     with get_cursor(args) as cursor:
 
         def nukes():
-            # If "samizdats" is not defined fetch from the database
-
             if samizdats is not None:
                 yield from (("nuke", sd, sd.drop(if_exists=True)) for sd in samizdats)
+                return
 
-            # If "samizdats" is not defined fetch from the database
+            # No list given: drop everything in the database that carries our signature
             for state in get_dbstate(cursor):
                 if state.commentcontent is None:
                     continue

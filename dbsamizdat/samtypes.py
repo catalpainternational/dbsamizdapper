@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import ABC, ABCMeta, abstractmethod
+from collections import Counter  # noqa: TC003
 from collections.abc import Callable, Iterable  # noqa: TC003
 from dataclasses import dataclass
 from enum import Enum
@@ -183,7 +184,20 @@ class HasGetName(ABC):
             )
 
 
-class ProtoSamizdat(HasFQ, HasGetName, SqlGeneration):
+class SamizdatMeta(ABCMeta):
+    """
+    Samizdats are used as classes, never instantiated, so the class itself prints as its
+    database name ("view", "schema.view", "schema.function(args)") in progress output,
+    `diff` and `printdot`.
+    """
+
+    def __str__(cls: type[HasFQ]) -> str:  # ty: ignore[incompatible-method-override]
+        from .util import nodenamefmt
+
+        return nodenamefmt(cls.fq())
+
+
+class ProtoSamizdat(HasFQ, HasGetName, SqlGeneration, metaclass=SamizdatMeta):
     """
     A Samizdat class has abilities to create SQL and
     describe itself using a fully qualified name
@@ -290,7 +304,7 @@ class HasSidekicks(ABC):
 
     @classmethod
     @abstractmethod
-    def sidekicks(cls) -> Iterable[ProtoSamizdat]: ...
+    def sidekicks(cls, counter: Counter[str] | None = None) -> Iterable[ProtoSamizdat]: ...
 
 
 class Mogrifier(Protocol):

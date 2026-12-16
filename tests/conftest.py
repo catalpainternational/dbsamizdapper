@@ -65,8 +65,10 @@ def clean_db(db_args):
         def test_something(clean_db):
             cmd_sync(clean_db, [MyView])
     """
-    cmd_nuke(db_args)
-    yield db_args
+    # A copy, so a test that changes txdiscipline or samizdatmodules does not leak into the next
+    args = ArgType(**vars(db_args))
+    cmd_nuke(args)
+    yield args
     cmd_nuke(db_args)
 
 

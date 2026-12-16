@@ -8,6 +8,7 @@ from toposort import CircularDependencyError, toposort
 
 from dbsamizdat.loader import SamizType, filter_sds
 from dbsamizdat.samizdat import Samizdat, SamizdatWithSidekicks
+from dbsamizdat.samtypes import FQTuple
 
 from .exceptions import DanglingReferenceError, DependencyCycleError, NameClashError, TypeConfusionError
 
@@ -22,11 +23,11 @@ def gen_autorefresh_edges(
     samizdats: Iterable[Samizdat],
 ):
     """
-    R
+    Edges from each table whose changes refresh a materialized view, to that view
     """
     for sd in samizdats:
-        if hasattr(sd, "refresh_triggers"):
-            yield (sd, sd.fq())
+        for table in getattr(sd, "fqrefresh_triggers", set)():
+            yield (table, sd.fq())
 
 
 def gen_unmanaged_edges(samizdats: Iterable[Samizdat]):
@@ -97,9 +98,10 @@ def depsort(samizdats: Iterable[SamizType]):
     """
     samizdat_map = {sd.fq(): sd for sd in samizdats}
     depmap = {sd.fq(): sd.fqdeps_on() for sd in samizdats}
-    toposorted = toposort(depmap)
-
-    return [samizdat_map[name] for name in chain(*toposorted)]
+    # Sort within each level too, so the order (and so autorefresh trigger numbering) is the
+    # same on every run
+    levels = (sorted(level, key=FQTuple.db_object_identity) for level in toposort(depmap))
+    return [samizdat_map[name] for name in chain.from_iterable(levels)]
 
 
 def depsort_with_sidekicks(samizdats: Iterable[SamizType]):
@@ -109,12 +111,15 @@ def depsort_with_sidekicks(samizdats: Iterable[SamizType]):
     """
     returns: list[SamizType] = []
     heads = {sd.head_id() for sd in samizdats}
+    # One counter for the whole run numbers each materialized view's refresh triggers
+    # in dependency order, which is the order PostgreSQL fires them in
+    autorefresh_counter: Counter[str] = Counter()
 
     for samizdat in depsort(samizdats):
         returns.append(samizdat)
         if hasattr(samizdat, "sidekicks"):
             sd: SamizdatWithSidekicks = samizdat  # Declare the type for mypy
-            for kick in sd.sidekicks():
+            for kick in sd.sidekicks(autorefresh_counter):
                 if filter_sds(kick) and kick.head_id() not in heads:
                     returns.append(kick)
                     heads.add(kick.head_id())

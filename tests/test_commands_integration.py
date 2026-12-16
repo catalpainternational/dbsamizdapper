@@ -323,14 +323,32 @@ def test_cmd_nuke_with_specific_samizdats(clean_db):
         """)
         assert cursor.fetchone() is None
 
-        # DependentView should still exist (though it may be broken due to dependency)
+        # DependentView goes too: dropping BaseView cascades to what depends on it
         cursor.execute("""
             SELECT viewname FROM pg_views
             WHERE schemaname = 'public'
             AND viewname = 'DependentView'
         """)
-        # May or may not exist depending on CASCADE behavior
-        cursor.fetchone()  # Just verify the command completed
+        assert cursor.fetchone() is None
+
+
+@pytest.mark.integration
+def test_cmd_nuke_with_specific_samizdats_leaves_the_others(clean_db):
+    """Nuking a list drops only that list (and what cascades from it), not every samizdat"""
+    args = clean_db
+
+    class Kept(SamizdatView):
+        sql_template = "${preamble} SELECT 1 AS one ${postamble}"
+
+    cmd_sync(args, [BaseView, Kept])
+
+    cmd_nuke(args, samizdats=[BaseView])
+
+    with get_cursor(args) as cursor:
+        cursor.execute(
+            "SELECT viewname FROM pg_views WHERE schemaname = 'public' AND viewname IN ('BaseView', 'Kept')"
+        )
+        assert [row[0] for row in cursor.fetchall()] == ["Kept"]
 
 
 # ==================== cmd_diff Tests ====================
@@ -443,3 +461,27 @@ def test_cmd_sync_with_dryrun_transaction(clean_db):
         """)
         # Dryrun should not create anything
         assert cursor.fetchone()[0] == 0
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("synced", "compared", "exit_code"),
+    [
+        (["sample_app.dbsamizdat_defs"], ["sample_app.dbsamizdat_defs"], 0),
+        (["sample_app.dbsamizdat_defs"], ["tests.test_modules"], 101),  # only the DB has objects
+        ([], ["sample_app.dbsamizdat_defs"], 102),  # only the code has objects
+        (["sample_app.dbsamizdat_defs"], ["sample_app.test_samizdats"], 103),  # both have extras
+    ],
+)
+def test_cmd_diff_exit_code_says_which_side_differs(clean_db, synced, compared, exit_code):
+    """`dbsamizdat diff` exits 101, 102 or 103 as its --help promises, and 0 when in step"""
+    args = clean_db
+    if synced:
+        args.samizdatmodules = synced
+        cmd_sync(args)
+    args.samizdatmodules = compared
+
+    with pytest.raises(SystemExit) as exited:
+        cmd_diff(args)
+
+    assert exited.value.code == exit_code

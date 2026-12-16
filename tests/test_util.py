@@ -10,10 +10,7 @@ from dbsamizdat.util import nodenamefmt
 def test_nodenamefmt_with_fqtuple():
     """Test nodenamefmt formats FQTuple correctly"""
     fq = FQTuple("public", "MyView")
-    result = nodenamefmt(fq)
-    # nodenamefmt returns str(node) for non-tuple, non-string inputs
-    assert isinstance(result, str)
-    assert "MyView" in result or "public" in result
+    assert nodenamefmt(fq) == "MyView"
 
 
 @pytest.mark.unit
@@ -53,7 +50,28 @@ def test_nodenamefmt_with_string():
 def test_nodenamefmt_with_function_signature():
     """Test nodenamefmt handles function with signature"""
     fq = FQTuple("public", "MyFunction", "name text")
-    result = nodenamefmt(fq)
-    # Should include schema and function name, possibly signature
-    assert "public" in result
-    assert "MyFunction" in result
+    assert nodenamefmt(fq) == "MyFunction(name text)"
+
+
+@pytest.mark.unit
+def test_nodenamefmt_fqtuple():
+    from dbsamizdat.samtypes import FQTuple
+
+    assert nodenamefmt(FQTuple(schema="public", object_name="v")) == "v"
+    assert nodenamefmt(FQTuple(schema="s", object_name="f", args="a int")) == "s.f(a int)"
+
+
+@pytest.mark.unit
+def test_samizdat_class_str_is_its_db_name():
+    from dbsamizdat import SamizdatFunction, SamizdatView
+
+    class Plain(SamizdatView):
+        sql_template = "${preamble} SELECT 1 ${postamble}"
+
+    class Upper(SamizdatFunction):
+        schema = "util"
+        function_arguments_signature = "t text"
+        sql_template = "${preamble} RETURNS text AS $B$ SELECT upper(t) $B$ LANGUAGE sql"
+
+    assert str(Plain) == "Plain"
+    assert str(Upper) == "util.Upper(t text)"
