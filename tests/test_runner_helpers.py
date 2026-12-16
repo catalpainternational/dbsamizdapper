@@ -316,7 +316,7 @@ def test_get_sds_in_django_includes_dbsamizdat_modules(django_setup):
 
     Requires Django to be configured.
     """
-    from django.conf import settings  # noqa: PLC0415
+    from django.conf import settings
 
     from dbsamizdat.runner.helpers import get_sds
 
@@ -360,7 +360,7 @@ def test_get_sds_in_django_with_explicit_modules_overrides_dbsamizdat_modules(dj
 
     Requires Django to be configured.
     """
-    from django.conf import settings  # noqa: PLC0415
+    from django.conf import settings
 
     from dbsamizdat.runner.helpers import get_sds
 

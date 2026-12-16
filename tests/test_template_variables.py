@@ -345,7 +345,7 @@ def test_view_preamble_exact_format():
     sql = TestView.create()
     # Should start with "CREATE VIEW" followed by identity, then "AS"
     lines = sql.split("\n")
-    create_line = [line for line in lines if "CREATE VIEW" in line][0]
+    create_line = next(line for line in lines if "CREATE VIEW" in line)
     assert "CREATE VIEW" in create_line
     assert "AS" in create_line
 
@@ -356,7 +356,7 @@ def test_function_preamble_exact_format():
     sql = TestFunctionNoParams.create()
     # Should be "CREATE FUNCTION" followed by creation_identity (with signature)
     lines = sql.split("\n")
-    create_line = [line for line in lines if "CREATE FUNCTION" in line][0]
+    create_line = next(line for line in lines if "CREATE FUNCTION" in line)
     assert "CREATE FUNCTION" in create_line
     # Should include parentheses even for no-param functions
     assert "()" in create_line
@@ -368,7 +368,7 @@ def test_trigger_preamble_exact_format():
     sql = TestTrigger.create()
     # Should be "CREATE TRIGGER" followed by quoted name, condition, "ON", table identity
     lines = sql.split("\n")
-    create_line = [line for line in lines if "CREATE TRIGGER" in line][0]
+    create_line = next(line for line in lines if "CREATE TRIGGER" in line)
     assert "CREATE TRIGGER" in create_line
     assert '"TestTrigger"' in create_line
     assert "AFTER INSERT" in create_line

@@ -101,6 +101,16 @@ select = [
     "RET", # flake8-return
     "TCH", # flake8-type-checking
     "PTH", # flake8-use-pathlib
+    "RUF", # ruff's own rules
+    "PIE", # flake8-pie
+    "PERF", # perflint
+    "FURB", # refurb
+    "G",   # logging calls build their message lazily
+    "LOG", # flake8-logging
+    "PLE", # pylint errors
+    "PLW", # pylint warnings
+    "PLR1722", # sys.exit, not the site builtin exit
+    "S324", # hashlib: say when a hash is not for security
 ]
 ignore = [
     "E501",  # line too long (handled by formatter)
@@ -113,6 +123,7 @@ ignore = [
     "E402",  # module level import not at top (examples may have comments)
     "SIM117", # nested with statements (sometimes clearer)
     "B017",  # pytest.raises(Exception) (acceptable in some test cases)
+    "RUF012", # samizdats are declared with set-valued class attributes (deps_on = {...})
 ]
 
 [tool.ruff.lint.isort]

@@ -69,7 +69,9 @@ class Samizdat(ProtoSamizdat):
             return implanted
 
         # Compute hash from template and identity
-        return md5("|".join([cls.get_sql_template(), cls.db_object_identity()]).encode("utf-8")).hexdigest()
+        return md5(
+            "|".join([cls.get_sql_template(), cls.db_object_identity()]).encode("utf-8"), usedforsecurity=False
+        ).hexdigest()
 
     @classmethod
     def fqdeps_on(cls):
@@ -113,18 +115,24 @@ class Samizdat(ProtoSamizdat):
         return comment
 
     @classmethod
-    def create(cls):
+    def template_substitutions(cls) -> dict[str, str]:
         """
-        SQL to create this DB object
+        What ${preamble}, ${postamble} and ${samizdatname} stand for in sql_template
         """
         _AS = "" if cls.entity_type.name == "TABLE" else " AS "
         opts = ["UNLOGGED "] if getattr(cls, "unlogged", False) else []
-        subst = {
+        return {
             "preamble": f"""CREATE {" ".join(opts)}{cls.entity_type.value} {cls.db_object_identity()}{_AS}""",
             "postamble": "WITH NO DATA" if sd_is_matview(cls) else "",
             "samizdatname": cls.db_object_identity(),
         }
-        return Template(cls.get_sql_template()).safe_substitute(subst)
+
+    @classmethod
+    def create(cls):
+        """
+        SQL to create this DB object
+        """
+        return Template(cls.get_sql_template()).safe_substitute(cls.template_substitutions())
 
     @classmethod
     def drop(cls, if_exists=False):
@@ -132,7 +140,7 @@ class Samizdat(ProtoSamizdat):
         SQL to drop object. Cascade because we have no idea about the dependency tree.
         """
         return (
-            f"""DROP {cls.entity_type.value} {"IF EXISTS" if if_exists else ""} {cls.db_object_identity()} CASCADE;"""  # noqa: E501
+            f"""DROP {cls.entity_type.value} {"IF EXISTS" if if_exists else ""} {cls.db_object_identity()} CASCADE;"""
         )
 
     @classmethod
@@ -236,7 +244,8 @@ class SamizdatFunction(Samizdat):
                     cls.db_object_identity(),
                     cls.creation_identity(),
                 ]
-            ).encode("utf-8")
+            ).encode("utf-8"),
+            usedforsecurity=False,  # a fingerprint of the definition, not a security measure
         ).hexdigest()
 
     @classmethod
@@ -244,12 +253,11 @@ class SamizdatFunction(Samizdat):
         return getattr(cls, "function_arguments", cls.function_arguments_signature)
 
     @classmethod
-    def create(cls):
-        subst = {
+    def template_substitutions(cls) -> dict[str, str]:
+        return {
             "preamble": f"CREATE {cls.entity_type.value} {cls.creation_identity()}",
             "samizdatname": cls.db_object_identity(),
         }
-        return Template(cls.get_sql_template()).safe_substitute(subst)
 
     @classmethod
     def head_id(cls):
@@ -304,13 +312,12 @@ class SamizdatTrigger(Samizdat):
         return {FQTuple.fqify(n) for n in cls.deps_on_unmanaged | {cls.on_table}}
 
     @classmethod
-    def create(cls):
+    def template_substitutions(cls) -> dict[str, str]:
         target_table = FQTuple.fqify(cls.on_table).db_object_identity()
-        subst = {
+        return {
             "preamble": f"""CREATE {cls.entity_type.value} "{cls.get_name()}" {cls.condition} ON {target_table}""",
             "samizdatname": cls.get_name(),
         }
-        return Template(cls.get_sql_template()).safe_substitute(subst)
 
     @classmethod
     def drop(cls, if_exists=False):
@@ -346,8 +353,6 @@ class SamizdatWithSidekicks(Samizdat, HasSidekicks, HasRefreshTriggers):
     """
     This class is here for mypy detection of sidekicks function
     """
-
-    pass
 
 
 class SamizdatMaterializedView(SamizdatWithSidekicks):
@@ -458,7 +463,7 @@ class SamizdatQuerySet(Samizdat):
         """
         Returns the query, as a string
         """
-        from django.db import connection  # noqa: F811
+        from django.db import connection
 
         with connection.cursor() as c:
             query: bytes | str = c.mogrify(*queryset.query.sql_with_params())

@@ -11,7 +11,7 @@ class SamizdatException(Exception):
         self.samizdat = samizdat
 
     def __str__(self):
-        sd_subject = f"{repr(self.samizdat)} : " if self.samizdat else ""
+        sd_subject = f"{self.samizdat!r} : " if self.samizdat else ""
         return f"{sd_subject}{self.message}"
 
 
@@ -69,7 +69,7 @@ def _detect_error_pattern(error_msg: str, sql: str) -> str | None:
         )
 
     # Invalid template variable pattern
-    if 'syntax error at or near "$"' in error_lower or 'syntax error at or near "$"' in error_lower:
+    if 'syntax error at or near "$"' in error_lower:
         return (
             "Invalid template variable: An unsubstituted template variable ($...) was found in the SQL. "
             "Check that all template variables (${preamble}, ${postamble}, ${samizdatname}) are properly used."
@@ -139,7 +139,7 @@ class DatabaseError(SamizdatException):
         result += f"""
 
             while we were processing the samizdat:
-            {repr(self.samizdat)}
+            {self.samizdat!r}
 
             furthermore:
             {self.message}

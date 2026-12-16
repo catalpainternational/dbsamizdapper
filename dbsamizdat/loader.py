@@ -92,9 +92,9 @@ def samizdats_in_app(app_name: str):
             module = import_module(module_name)
             yield from samizdats_in_module(module)
         except ImportError as e:
-            logger.warning(f"Failed to import {module_name}: {e}")
+            logger.warning("Failed to import %s: %s", module_name, e)
         except Exception as e:
-            logger.warning(f"Error loading samizdats from {module_name}: {e}")
+            logger.warning("Error loading samizdats from %s: %s", module_name, e)
 
 
 def autodiscover_samizdats():
@@ -126,6 +126,6 @@ def autodiscover_samizdats():
             module = import_module(sdmod)
             yield from samizdats_in_module(module)
         except ImportError as e:
-            logger.warning(f"Failed to import DBSAMIZDAT_MODULES entry {sdmod}: {e}")
+            logger.warning("Failed to import DBSAMIZDAT_MODULES entry %s: %s", sdmod, e)
         except Exception as e:
-            logger.warning(f"Error loading samizdats from DBSAMIZDAT_MODULES entry {sdmod}: {e}")
+            logger.warning("Error loading samizdats from DBSAMIZDAT_MODULES entry %s: %s", sdmod, e)

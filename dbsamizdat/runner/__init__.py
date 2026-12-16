@@ -30,27 +30,21 @@ from .helpers import get_sds, import_samizdat_modules, timer, vprint
 from .types import ACTION, ArgType, txstyle
 
 __all__ = [
-    # Types and enums
-    "ArgType",
-    "txstyle",
     "ACTION",
-    # Helpers
-    "vprint",
-    "timer",
+    "ArgType",
+    "augment_argument_parser",
+    "cmd_diff",
+    "cmd_nuke",
+    "cmd_printdot",
+    "cmd_refresh",
+    "cmd_sync",
+    "executor",
+    "get_cursor",
     "get_sds",
     "import_samizdat_modules",
-    # Context management
-    "get_cursor",
-    "txi_finalize",
-    # Executor
-    "executor",
-    # Commands
-    "cmd_sync",
-    "cmd_refresh",
-    "cmd_nuke",
-    "cmd_diff",
-    "cmd_printdot",
-    # CLI
-    "augment_argument_parser",
     "main",
+    "timer",
+    "txi_finalize",
+    "txstyle",
+    "vprint",
 ]

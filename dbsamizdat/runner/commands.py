@@ -196,7 +196,7 @@ def cmd_diff(args: ArgType):
         def statefmt(state: Iterable[SamizType], prefix):
             return "\n".join(
                 f"%s%-17s\t%-{max_namelen}s\t%s" % (prefix, sd.entity_type.value, sd, sd.definition_hash())
-                for sd in sorted(state, key=lambda sd: str(sd))
+                for sd in sorted(state, key=str)
             )
 
         if db_compare.excess_dbstate:

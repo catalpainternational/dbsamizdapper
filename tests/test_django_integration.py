@@ -175,7 +175,6 @@ class TestDjangoDatabase:
         """Test extracting SQL from Django QuerySet"""
         # This would require full Django setup with migrations
         # Skipped to avoid test hangs
-        pass
 
 
 @pytest.mark.django
@@ -252,3 +251,28 @@ class TestDjangoTypeProtocols:
         assert hasattr(TestModel, "_meta")
         assert hasattr(TestModel._meta, "db_table")
         assert TestModel._meta.db_table == "protocol_test"
+
+
+@pytest.mark.django
+@pytest.mark.integration
+def test_failed_sync_leaves_the_django_connection_usable(django_setup, clean_db):
+    """
+    In Django, dbsamizdat runs on Django's own connection. A failed sync must roll back
+    its transaction, or every later query on that connection fails with
+    "current transaction is aborted".
+    """
+    from django.db import connection
+
+    from dbsamizdat import SamizdatView
+    from dbsamizdat.exceptions import DatabaseError
+    from dbsamizdat.runner import ArgType, cmd_sync
+
+    class Broken(SamizdatView):
+        sql_template = "${preamble} SELECT * FROM no_such_table ${postamble}"
+
+    with pytest.raises(DatabaseError):
+        cmd_sync(ArgType(in_django=True, dbconn="default", txdiscipline="jumbo", verbosity=0), [Broken])
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1")
+        assert cursor.fetchone() == (1,)

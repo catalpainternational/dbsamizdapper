@@ -62,42 +62,31 @@ class FQTuple:
         return f'"{self.schema}"."{self.object_name}"'
 
     @classmethod
-    def fqify(cls, arg: FQIffable):
+    def fqify(cls, arg: FQIffable) -> FQTuple:
         """
-        This is a constructor method
+        The fully qualified name of anything that can name a database object: an FQTuple,
+        a bare name (in "public"), a (name,), (schema, name) or (schema, name, args) tuple,
+        a samizdat, or a Django model.
         """
-        if isinstance(arg, FQTuple):
-            return arg
-
-        if isinstance(arg, str):
-            return cls(schema="public", object_name=arg)
-
-        if isinstance(arg, tuple):
-            """
-            Convert a 2tuple of schema, thing_name
-            """
-            if len(arg) == 1:
-                return cls(object_name=arg[0])
-
-            if len(arg) == 2:
-                return cls(schema=arg[0], object_name=arg[1])
-
-            if len(arg) == 3:
-                return cls(schema=arg[0], object_name=arg[1], args=arg[2])
-
-            # If tuple length is not 1, 2, or 3, raise error
-            raise ValueError(f"Tuple must have 1, 2, or 3 elements, got {len(arg)}")
-
+        match arg:
+            case FQTuple():
+                return arg
+            case str():
+                return cls(schema="public", object_name=arg)
+            case (str() as name,):
+                return cls(object_name=name)
+            case (str() | None as schema, str() as name):
+                return cls(schema=schema, object_name=name)
+            case (str() | None as schema, str() as name, str() | None as args):
+                return cls(schema=schema, object_name=name, args=args)
+            case tuple():
+                raise ValueError(f"Expected (name), (schema, name) or (schema, name, args) as strings, got {arg!r}")
         if callable(fq := getattr(arg, "fq", None)):
             # A Samizdat-like class or instance
             return fq()
-
         if isinstance(arg, DjangoModelLike):
-            # If a django-like instance with a `_meta` prop is provided
-            # use its db_table to determine a fully qualified name
             return cls.fqify(arg._meta.db_table)
-
-        raise TypeError
+        raise TypeError(f"Cannot name a database object after {arg!r}")
 
 
 type objectname = str
