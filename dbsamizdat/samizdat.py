@@ -449,7 +449,7 @@ class SamizdatQuerySet(Samizdat):
         return cls.queryset
 
     @classmethod
-    def sql_template(cls):
+    def sql_template(cls):  # ty: ignore[incompatible-mutable-override]
         return f"""${{preamble}} {cls.get_query(cls.get_queryset())} ${{postamble}}"""
 
     @classmethod
@@ -483,7 +483,7 @@ class SamizdatModel(SamizdatQuerySet):
     The fields returned
     """
 
-    model: Model
+    model: type[Model]
 
     @classmethod
     def _add_id(cls, queryset: QuerySet):
@@ -503,7 +503,7 @@ class SamizdatModel(SamizdatQuerySet):
         """
         Get the 'values' associted with the fields defined on the model
         """
-        fields = [field.attname for field in cls.model._meta.get_fields()]
+        fields = [field.attname for field in cls.model._meta.get_fields()]  # ty: ignore[missing-union-attribute]
         return cls._add_id(cls.queryset).values(*fields)
 
     @classmethod

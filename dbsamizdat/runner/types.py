@@ -7,9 +7,9 @@ used throughout the runner package.
 
 import argparse
 import os
-from collections.abc import Iterable
+from collections.abc import Collection
 from enum import Enum
-from typing import Literal
+from typing import Any, Literal
 
 
 class txstyle(Enum):
@@ -46,7 +46,7 @@ class ArgType(argparse.Namespace):
 
     txdiscipline: Literal["checkpoint", "jumbo", "dryrun"] | None = "dryrun"
     verbosity: int = 1
-    belownodes: Iterable[str] = []
+    belownodes: Collection[Any] = []
     in_django: bool = False
     log_rather_than_print: bool = True
     dbconn: str = "default"

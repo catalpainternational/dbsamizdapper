@@ -1,214 +1,115 @@
-# Justfile for dbsamizdapper development tasks
+# Development tasks for dbsamizdapper. Run `just` to list them.
+#
+# Tests need a PostgreSQL server. `just test` starts one in a container (podman, or docker
+# if podman is missing), runs the suite against it and removes it afterwards. Each
+# PostgreSQL major version gets its own container and port (5400 + version, so 18 -> 5418),
+# so several versions can run side by side.
 
-# Default recipe - show available commands
+set positional-arguments := false
+
+# PostgreSQL major versions we support (oldest first). Keep in step with CI.
+pg_versions := "15 16 17 18 19"
+# Python versions we support (oldest first). Keep in step with CI and pyproject.toml.
+py_versions := "3.13 3.14 3.15"
+default_pg := "18"
+default_py := "3.13"
+engine := `command -v podman >/dev/null 2>&1 && echo podman || echo docker`
+
 default:
     @just --list
 
-# PostgreSQL port (default: 5435)
-POSTGRES_PORT := "5435"
+# Install every dependency group and extra into .venv
+sync py=default_py:
+    uv sync --python {{ py }} --all-groups --all-extras
 
-# PostgreSQL version (default: 15)
-POSTGRES_VERSION := "15"
-
-# Start PostgreSQL container
-start-db:
+# Start PostgreSQL <pg> in a container, waiting until it accepts connections
+db-up pg=default_pg:
     #!/usr/bin/env bash
-    set -e
-    if ! command -v podman > /dev/null; then
-        echo "Error: podman command not found"
-        exit 1
+    set -euo pipefail
+    name="dbsamizdapper-pg{{ pg }}"
+    port=$((5400 + {{ pg }}))
+    if [ -z "$({{ engine }} ps -q --filter name="^${name}$")" ]; then
+        {{ engine }} rm -f "$name" >/dev/null 2>&1 || true
+        {{ engine }} run -d --rm --name "$name" -p "127.0.0.1:${port}:5432" \
+            -e POSTGRES_HOST_AUTH_METHOD=trust \
+            "docker.io/library/postgres:{{ pg }}-alpine" >/dev/null
     fi
-    # Check if container already exists and is running
-    if podman ps --filter name=dbsamizdapper-postgres -q | grep -q .; then
-        echo "PostgreSQL container is already running"
-        exit 0
-    fi
-    # Check if port is available (only if container is not running)
-    PORT_IN_USE=false
-    if command -v lsof > /dev/null 2>&1; then
-        if lsof -Pi :{{POSTGRES_PORT}} -sTCP:LISTEN > /dev/null 2>&1; then
-            PORT_IN_USE=true
-        fi
-    elif command -v ss > /dev/null 2>&1; then
-        if ss -lntu 2>/dev/null | grep -q ":{{POSTGRES_PORT}}"; then
-            PORT_IN_USE=true
-        fi
-    elif command -v netstat > /dev/null 2>&1; then
-        if netstat -lntu 2>/dev/null | grep -q ":{{POSTGRES_PORT}}"; then
-            PORT_IN_USE=true
-        fi
-    fi
-    if [ "$PORT_IN_USE" = true ]; then
-        echo "Error: Port {{POSTGRES_PORT}} is already in use"
-        exit 1
-    fi
-    # Remove existing stopped container if it exists
-    if podman ps -a --filter name=dbsamizdapper-postgres -q | grep -q .; then
-        podman rm dbsamizdapper-postgres > /dev/null 2>&1 || true
-    fi
-    # Start container
-    podman run -d \
-        --name dbsamizdapper-postgres \
-        -p {{POSTGRES_PORT}}:5432 \
-        -e POSTGRES_HOST_AUTH_METHOD=trust \
-        docker.io/library/postgres:{{POSTGRES_VERSION}}
-    echo "Waiting for PostgreSQL to be ready..."
-    timeout=30
-    while [ $timeout -gt 0 ]; do
-        if podman exec dbsamizdapper-postgres pg_isready -U postgres > /dev/null 2>&1; then
-            echo "PostgreSQL is ready!"
+    for _ in $(seq 60); do
+        if {{ engine }} exec "$name" pg_isready -U postgres -h 127.0.0.1 -q 2>/dev/null; then
+            echo "PostgreSQL {{ pg }} is ready on port ${port}"
             exit 0
         fi
-        sleep 1
-        timeout=$((timeout - 1))
+        sleep 0.5
     done
-    echo "PostgreSQL failed to start within 30 seconds"
+    echo "PostgreSQL {{ pg }} did not become ready" >&2
     exit 1
 
-# Stop PostgreSQL container
-stop-db:
+# Stop and remove the PostgreSQL <pg> container
+db-down pg=default_pg:
+    @-{{ engine }} stop "dbsamizdapper-pg{{ pg }}" >/dev/null 2>&1
+
+# Run the tests against PostgreSQL <pg> on Python <py> (extra args go to pytest)
+test pg=default_pg py=default_py *args:
     #!/usr/bin/env bash
-    set -e
-    if ! command -v podman > /dev/null; then
-        echo "Error: podman command not found"
-        exit 1
-    fi
-    if podman ps --filter name=dbsamizdapper-postgres -q | grep -q .; then
-        podman stop dbsamizdapper-postgres
-        podman rm dbsamizdapper-postgres
-        echo "PostgreSQL container stopped and removed"
-    else
-        echo "PostgreSQL container is not running"
-    fi
+    set -euo pipefail
+    just db-up {{ pg }}
+    trap 'just db-down {{ pg }}' EXIT
+    # Other Pythons get their own environment, so .venv stays on the default one
+    if [ "{{ py }}" != "{{ default_py }}" ]; then export UV_PROJECT_ENVIRONMENT=".venvs/py{{ py }}"; fi
+    DB_PORT=$((5400 + {{ pg }})) uv run --python {{ py }} --all-groups --all-extras pytest {{ args }}
 
-# Run all tests in a containerized environment
-test:
+# Run the tests against an already running PostgreSQL <pg> (see db-up)
+test-only pg=default_pg *args:
+    DB_PORT=$((5400 + {{ pg }})) uv run --all-groups --all-extras pytest {{ args }}
+
+# Run only the tests that need no database
+test-unit *args:
+    uv run --all-groups --all-extras pytest -m unit {{ args }}
+
+# Every supported PostgreSQL on the oldest Python, then every Python on the newest PostgreSQL
+test-matrix:
     #!/usr/bin/env bash
-    set -e
-    if ! command -v podman > /dev/null; then
-        echo "Error: podman command not found"
-        exit 1
-    fi
-    # Check if container already exists and is running
-    if podman ps --filter name=dbsamizdapper-postgres -q | grep -q .; then
-        echo "PostgreSQL container is already running"
-    else
-        # Check if port is available (only if container is not running)
-        PORT_IN_USE=false
-        if command -v lsof > /dev/null 2>&1; then
-            if lsof -Pi :{{POSTGRES_PORT}} -sTCP:LISTEN > /dev/null 2>&1; then
-                PORT_IN_USE=true
-            fi
-        elif command -v ss > /dev/null 2>&1; then
-            if ss -lntu 2>/dev/null | grep -q ":{{POSTGRES_PORT}}"; then
-                PORT_IN_USE=true
-            fi
-        elif command -v netstat > /dev/null 2>&1; then
-            if netstat -lntu 2>/dev/null | grep -q ":{{POSTGRES_PORT}}"; then
-                PORT_IN_USE=true
-            fi
-        fi
-        if [ "$PORT_IN_USE" = true ]; then
-            echo "Error: Port {{POSTGRES_PORT}} is already in use"
-            exit 1
-        fi
-        # Remove existing stopped container if it exists
-        if podman ps -a --filter name=dbsamizdapper-postgres -q | grep -q .; then
-            podman rm dbsamizdapper-postgres > /dev/null 2>&1 || true
-        fi
-        echo "Starting PostgreSQL container..."
-        podman run -d \
-            --name dbsamizdapper-postgres \
-            -p {{POSTGRES_PORT}}:5432 \
-            -e POSTGRES_HOST_AUTH_METHOD=trust \
-            docker.io/library/postgres:{{POSTGRES_VERSION}}
-        echo "Waiting for PostgreSQL to be ready..."
-        timeout=30
-        while [ $timeout -gt 0 ]; do
-            if podman exec dbsamizdapper-postgres pg_isready -U postgres > /dev/null 2>&1; then
-                echo "PostgreSQL is ready!"
-                break
-            fi
-            sleep 1
-            timeout=$((timeout - 1))
-        done
-        if [ $timeout -eq 0 ]; then
-            echo "PostgreSQL failed to start within 30 seconds"
-            podman stop dbsamizdapper-postgres > /dev/null 2>&1 || true
-            podman rm dbsamizdapper-postgres > /dev/null 2>&1 || true
-            exit 1
-        fi
-    fi
-    echo "Setting environment variables..."
-    export DB_PORT={{POSTGRES_PORT}}
-    export POSTGRES_VERSION={{POSTGRES_VERSION}}
-    echo "Syncing dependencies with all extras..."
-    uv sync --group dev --group testing --extra django --extra psycopg3
-    echo "Running tests..."
-    uv run pytest
-    echo "Tests completed. Tearing down container..."
-    podman stop dbsamizdapper-postgres > /dev/null 2>&1 || true
-    podman rm dbsamizdapper-postgres > /dev/null 2>&1 || true
-
-# Run tests without starting/stopping container (assumes DB is already running)
-test-only:
-    #!/usr/bin/env bash
-    set -e
-    export DB_PORT={{POSTGRES_PORT}}
-    echo "Syncing dependencies with all extras..."
-    uv sync --group dev --group testing --extra django --extra psycopg3
-    echo "Running tests..."
-    uv run pytest
-
-# Run unit tests only (no database required)
-test-unit:
-    uv run pytest -m unit
-
-# Run integration tests only (requires database)
-test-integration:
-    #!/usr/bin/env bash
-    set -e
-    export DB_PORT={{POSTGRES_PORT}}
-    uv run pytest -m integration
-
-# Run tests with coverage report
-test-coverage:
-    #!/usr/bin/env bash
-    set -e
-    export DB_PORT={{POSTGRES_PORT}}
-    uv sync --group dev --group testing --extra django --extra psycopg3
-    uv run pytest --cov=dbsamizdat --cov-report=term-missing --cov-report=html
-
-# Clean up test artifacts
-clean:
-    rm -rf .pytest_cache
-    rm -rf htmlcov
-    rm -rf .coverage
-    rm -rf .mypy_cache
-    find . -type d -name __pycache__ -exec rm -r {} + 2>/dev/null || true
-    find . -type f -name "*.pyc" -delete 2>/dev/null || true
+    set -euo pipefail
+    newest_pg="$(echo {{ pg_versions }} | awk '{print $NF}')"
+    for pg in {{ pg_versions }}; do
+        echo "=== PostgreSQL $pg, Python {{ default_py }}"
+        just test "$pg" {{ default_py }} -q --no-cov -p no:cacheprovider
+    done
+    for py in {{ py_versions }}; do
+        echo "=== PostgreSQL $newest_pg, Python $py"
+        just test "$newest_pg" "$py" -q --no-cov -p no:cacheprovider
+    done
 
 # Lint with ruff
 lint:
     uv run ruff check .
 
-# Check code formatting with ruff
+# Check formatting with ruff
 format-check:
     uv run ruff format --check .
 
-# Format code with ruff (apply fixes)
-format:
-    uv run ruff format .
-
-# Type check with mypy
-typecheck:
-    uv run mypy dbsamizdat
-
-# Run all CI checks (lint, format, typecheck) - matches GitHub Actions
-ci: lint format-check typecheck
-    @echo "✅ All CI checks passed!"
-
-# Fix linting issues automatically
+# Format and apply safe lint fixes
 fix:
     uv run ruff check --fix .
     uv run ruff format .
+
+# Type check with ty
+typecheck:
+    uv run ty check
+
+# Look for known vulnerabilities in the locked dependencies
+audit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    req="$(mktemp)"
+    trap 'rm -f "$req"' EXIT
+    uv export --quiet --format requirements-txt --all-groups --all-extras --no-emit-project -o "$req"
+    uvx pip-audit --strict --disable-pip -r "$req"
+
+# The checks CI runs before the tests
+ci: lint format-check typecheck
+
+# Remove caches and reports
+clean:
+    rm -rf .pytest_cache htmlcov .coverage coverage.xml .ruff_cache .venvs
+    find . -type d -name __pycache__ -prune -exec rm -r {} +

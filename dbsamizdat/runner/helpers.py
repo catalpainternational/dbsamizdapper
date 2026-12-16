@@ -42,7 +42,7 @@ def vprint(args: ArgType, *pargs, **pkwargs):
         print(*pargs, **PRINTKWARGS, **pkwargs)  # type: ignore
 
 
-def timer() -> Generator[float, None, None]:
+def timer() -> Generator[float]:
     """
     Generator to show time elapsed since the last iteration.
 

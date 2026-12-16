@@ -30,7 +30,7 @@ def db_args():
 
     Scope: session - created once and reused for all tests.
     Uses DB_URL environment variable or constructs from DB_PORT if set.
-    Defaults to local PostgreSQL on port 5435.
+    Defaults to local PostgreSQL on port 5418 (`just db-up 18`).
 
     Environment variables:
         DB_URL: Full database connection string (takes precedence)
@@ -39,8 +39,8 @@ def db_args():
     """
     db_url = os.environ.get("DB_URL") or os.environ.get("DBURL")
     if not db_url:
-        # Use DB_PORT if set, otherwise default to 5435
-        port = os.environ.get("DB_PORT", "5435")
+        # Use DB_PORT if set, otherwise default to 5418 (`just db-up 18`)
+        port = os.environ.get("DB_PORT", "5418")
         db_url = f"postgresql://postgres@localhost:{port}/postgres"
     return ArgType(
         txdiscipline="jumbo",
@@ -219,8 +219,8 @@ def django_setup():
         from django.conf import settings
 
         if not settings.configured:
-            # Use DB_PORT if set, otherwise default to 5435
-            port = os.environ.get("DB_PORT", "5435")
+            # Use DB_PORT if set, otherwise default to 5418 (`just db-up 18`)
+            port = os.environ.get("DB_PORT", "5418")
             settings.configure(
                 DEBUG=True,
                 DATABASES={
