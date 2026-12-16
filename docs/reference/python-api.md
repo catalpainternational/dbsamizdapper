@@ -22,7 +22,8 @@ nuke("postgresql:///mydb", transaction_style=txstyle.DRYRUN)
 
 `refresh(dburl=None, transaction_style=txstyle.JUMBO, belownodes=(), samizdatmodules=None)`
 :   Refresh materialized views in dependency order. `belownodes` takes names, tuples or classes.
-    Give `samizdatmodules`: without them there is nothing to refresh unless `belownodes` is set.
+    Without `samizdatmodules`, as with `sync`, every samizdat class imported so far is used; only
+    views that exist in the database are refreshed.
 
 `nuke(dburl=None, transaction_style=txstyle.JUMBO, samizdatmodules=None)`
 :   Drop every signed object in the database.

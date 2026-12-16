@@ -36,6 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `dbsamizdat.api.DEFAULT_URL` is gone.
 
 ### Fixed
+- `dbsamizdat.api.refresh()` (and the runner's `cmd_refresh`) without `samizdatmodules`
+  refreshed nothing outside Django; like `sync()`, it now refreshes the samizdats the program
+  has imported.
+- `refresh --belownodes` failed with a missing-dependency error when a materialized view called
+  a function whose arguments were written with type names PostgreSQL spells differently
+  (`INT` for `integer`).
 - `printdot` drew a disconnected graph with Python class names, and `sync`/`diff` output named
   objects as `<class '…'>`; both use database names again.
 - `manage.py dbsamizdat refresh`, `diff` and `printdot` found no objects, so `refresh` did
