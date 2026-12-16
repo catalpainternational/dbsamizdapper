@@ -7,6 +7,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+- Requires Python 3.13 or later (3.13, 3.14 and 3.15 are tested).
+- The `django` extra requires Django 5.2.17 or later; Django 4.2 is out of support and has
+  published security advisories against the versions previously allowed.
+- Installing the package no longer installs `pytest-cov`, and the `django` extra no longer
+  installs `django-stubs`.
+- A tuple naming a database object (in `deps_on`, `on_table`, …) must hold strings.
+- An error while importing an app's `dbsamizdat_defs`, or a module in `DBSAMIZDAT_MODULES`, now
+  stops the command. It used to be logged and skipped, after which `sync` dropped every object
+  that module defined.
+- A samizdat listed in `deps_on_unmanaged` is now refused with `TypeConfusionError`, as was always
+  intended; list it in `deps_on` instead.
+- When upgrading, the first `sync` renames the refresh triggers of every materialized view
+  after the first one that has `refresh_triggers` (from `t00001_…` to `t00002_…` and so on).
+  The views themselves are not rebuilt.
+- A new materialized view is filled straight after it is created, not after everything else.
+  If it calls a function that reads another samizdat, list that samizdat in the function's
+  `deps_on`, or the first refresh fails.
+
+### Fixed
+- `printdot` drew a disconnected graph with Python class names, and `sync`/`diff` output named
+  objects as `<class '…'>`; both use database names again.
+- `manage.py dbsamizdat refresh`, `diff` and `printdot` found no objects, so `refresh` did
+  nothing and `diff` reported everything as extra.
+- `diff` always exited with 100; it now exits 101, 102 or 103 as documented.
+- `nuke` with a list of samizdats (used by `DBSAMIZDAT_SMART_MIGRATIONS`) dropped every object.
+- Two materialized views refreshed by the same table failed with a name clash, and refresh
+  trigger names could change between runs, making `sync` rebuild them needlessly.
+- When signing a function failed, the lookup of its real signature used the wrong name and
+  never found it; it now signs the one match or lists all candidates.
+- A failed sync inside a Django process left the connection in an aborted transaction.
+- With `DBSAMIZDAT_SMART_MIGRATIONS = True`, every `migrate` that had migrations to run
+  crashed before running them.
+- A dependency cycle raised a second error while printing itself instead of naming the objects.
+- A sync that failed part-way with the `checkpoint` discipline (the default for the command line
+  and `manage.py dbsamizdat`) left its new materialized views committed but empty, and later
+  syncs never filled them. Each is now committed only once filled. A view already left empty
+  this way stays empty until the next `refresh`.
+- `manage.py dbsamizdat refresh --belownodes …` failed with "Unknown rootnodes", and apps listed
+  in `INSTALLED_APPS` by their `AppConfig` path stopped autodiscovery with an error.
+- A function head written out after `${preamble}` now gets a hint in the error message.
+- `str()` on `SamizdatModel` and `SamizdatMaterializedModel` themselves raised `AttributeError`.
+- Progress output now goes to the current `sys.stderr`, so redirecting it works.
+- The definition hash is marked as not for security, so it works on FIPS-mode systems.
+
+### Changed
+- Documentation moved to a Zensical site under `docs/`, rewritten, with diagrams.
+- Tooling: uv with a committed lock file, ruff with a wider rule set, ty instead of mypy,
+  mutmut for mutation testing, `just` recipes that test PostgreSQL 15–19 in containers.
+- CI runs one job (Python 3.13, PostgreSQL 18) per ready pull request and per merge.
+
+## [0.2.0] - 2026-02-20
+
 ### Added
 - Function signature handling documentation (Issue #7)
   - Clear explanation of two approaches for creating functions (Option A: full CREATE FUNCTION, Option B: using `${preamble}`)
@@ -67,7 +120,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed test failures related to class object vs FQTuple comparisons in libdb tests
 - Fixed unused variable warnings in test code
 
-## [0.1.0] - 2024-01-XX
+## [0.1.0] - 2025-11-19
 
 ### Added
 - Initial release

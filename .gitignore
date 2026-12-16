@@ -19,3 +19,4 @@ htmlcov/
 .coverage
 !.env.example
 mutants/
+site/

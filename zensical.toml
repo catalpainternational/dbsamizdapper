@@ -1,0 +1,88 @@
+# Documentation site, built with Zensical: `just docs` serves it, `just docs-build` builds it.
+
+[project]
+site_name = "dbsamizdapper"
+site_description = "Manage PostgreSQL views, materialized views, functions and triggers as Python classes"
+site_url = "https://catalpainternational.github.io/dbsamizdapper/"
+repo_url = "https://github.com/catalpainternational/dbsamizdapper"
+repo_name = "catalpainternational/dbsamizdapper"
+edit_uri = "edit/main/docs/"
+docs_dir = "docs"
+site_dir = "site"
+copyright = "GPL-3.0-or-later. Based on DBSamizdat by nullenenenen."
+
+nav = [
+  { "Home" = "index.md" },
+  { "Getting started" = "getting-started.md" },
+  { "How it works" = "how-it-works.md" },
+  { "Guide" = [
+    "guide/defining-objects.md",
+    "guide/functions-and-triggers.md",
+    "guide/materialized-views.md",
+    "guide/django.md",
+  ] },
+  { "Reference" = [
+    "reference/cli.md",
+    "reference/python-api.md",
+    "reference/classes.md",
+    "reference/template-variables.md",
+  ] },
+  { "Troubleshooting" = "troubleshooting.md" },
+  { "Development" = "development.md" },
+  { "History and credits" = [
+    "history.md",
+    "original-readme.md",
+  ] },
+]
+
+[project.theme]
+language = "en"
+features = [
+  "content.code.annotate",
+  "content.code.copy",
+  "content.tabs.link",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.top",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.mark = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tabbed.alternate_style = true

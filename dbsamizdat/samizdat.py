@@ -189,7 +189,7 @@ class SamizdatFunction(Samizdat):
         - Do not include `CREATE FUNCTION` in your template when using `${preamble}`
           as this causes signature duplication errors.
 
-    For detailed examples and common pitfalls, see USAGE.md.
+    For detailed examples and common pitfalls, see docs/guide/functions-and-triggers.md.
 
     Example:
         >>> class MyFunction(SamizdatFunction):

@@ -124,7 +124,15 @@ audit:
 # The checks CI runs before the tests
 ci: lint format-check typecheck
 
+# Serve the documentation with live reload on http://localhost:8000
+docs:
+    uv run --group docs zensical serve
+
+# Build the documentation into site/
+docs-build:
+    uv run --group docs zensical build --clean
+
 # Remove caches and reports
 clean:
-    rm -rf mutants .pytest_cache htmlcov .coverage coverage.xml .ruff_cache .venvs
+    rm -rf site mutants .pytest_cache htmlcov .coverage coverage.xml .ruff_cache .venvs
     find . -type d -name __pycache__ -prune -exec rm -r {} +
