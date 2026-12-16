@@ -14,6 +14,7 @@ from dbsamizdat.samtypes import (
     HasSidekicks,
     Mogrifier,
     ProtoSamizdat,
+    StateTuple,
     entitypes,
     sql_query,
 )
@@ -31,6 +32,27 @@ _DBINFO_VERSION = 1  # Version number for signature format. For future use
 
 TRIGGER_DEPCOUNTER_PADDED_WIDTH = 5
 
+# Objects in these schemas belong to PostgreSQL itself
+_NOT_A_SYSTEM_SCHEMA = """n.nspname <> 'pg_catalog'
+                AND n.nspname <> 'information_schema'
+                AND n.nspname !~ '^pg_toast'"""
+
+
+def _relation_catalog_query(entity_type: entitypes, relkinds: str) -> str:
+    """Catalog query for objects kept in pg_class: views, materialized views and tables"""
+    return f"""
+            SELECT n.nspname AS schemaname,
+                c.relname AS viewname,
+                '{entity_type.name}' AS objecttype,
+                pg_catalog.obj_description(c.oid, 'pg_class') AS commentcontent,
+                NULL AS args,
+                NULL AS definition_hash
+            FROM pg_catalog.pg_class c
+            LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE c.relkind IN ({relkinds})
+                AND {_NOT_A_SYSTEM_SCHEMA}
+            """
+
 
 class Samizdat(ProtoSamizdat):
     """
@@ -44,6 +66,24 @@ class Samizdat(ProtoSamizdat):
     @classmethod
     def db_object_identity(cls):
         return cls.fq().db_object_identity()
+
+    @classmethod
+    def catalog_query(cls) -> str:
+        """
+        SQL listing every object of this kind in the database, one StateTuple per row.
+        Each class in ENTITY_CLASSES defines it.
+        """
+        raise NotImplementedError(f"{cls.__name__} has no catalog query")
+
+    @classmethod
+    def from_catalog_row(cls, row: StateTuple) -> type[Samizdat]:
+        """A class standing for an object read from the database, compared with the code by head_id"""
+        return type(row.viewname, (cls,), cls.fields_from_catalog_row(row))
+
+    @classmethod
+    def fields_from_catalog_row(cls, row: StateTuple) -> dict[str, Any]:
+        """The class attributes from_catalog_row sets; a type with more facts in the row adds them"""
+        return {"schema": row.schemaname, "implanted_hash": str(row.definition_hash)}
 
     @classmethod
     def fq(cls):
@@ -151,10 +191,18 @@ class Samizdat(ProtoSamizdat):
 class SamizdatView(Samizdat):
     entity_type = entitypes.VIEW
 
+    @classmethod
+    def catalog_query(cls) -> str:
+        return _relation_catalog_query(entitypes.VIEW, "'v'")
+
 
 class SamizdatTable(Samizdat):
     entity_type = entitypes.TABLE
     unlogged = False  # By default, tables are logged (durable)
+
+    @classmethod
+    def catalog_query(cls) -> str:
+        return _relation_catalog_query(entitypes.TABLE, "'r', 'p'")  # 'p': a partitioned table
 
 
 class SamizdatFunction(Samizdat):
@@ -253,6 +301,30 @@ class SamizdatFunction(Samizdat):
         return getattr(cls, "function_arguments", cls.function_arguments_signature)
 
     @classmethod
+    def catalog_query(cls) -> str:
+        return """
+            SELECT n.nspname,
+                p.proname,
+                'FUNCTION',
+                pg_catalog.obj_description(p.oid, 'pg_proc'),
+                pg_catalog.pg_get_function_identity_arguments(p.oid) AS args,
+                NULL as definition_hash
+            FROM pg_catalog.pg_proc p
+            LEFT JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+            WHERE p.prokind NOT IN ('a', 'w', 'p')
+                AND n.nspname <> 'pg_catalog'
+                AND n.nspname <> 'information_schema'
+            """
+
+    @classmethod
+    def fields_from_catalog_row(cls, row: StateTuple) -> dict[str, Any]:
+        return {
+            **super().fields_from_catalog_row(row),
+            "function_arguments_signature": str(row.args),
+            "function_name": row.viewname,
+        }
+
+    @classmethod
     def template_substitutions(cls) -> dict[str, str]:
         return {
             "preamble": f"CREATE {cls.entity_type.value} {cls.creation_identity()}",
@@ -277,6 +349,34 @@ class SamizdatTrigger(Samizdat):
     on_table: str | FQIffable
     condition: str | None = None
     autorefresher = False
+
+    @classmethod
+    def catalog_query(cls) -> str:
+        return """
+            SELECT
+                pn.nspname,
+                pt.tgname,
+                'TRIGGER',
+                pg_catalog.obj_description(pt.oid, 'pg_trigger') AS commentcontent,
+                pc.relname,
+                NULL as definition_hash
+            FROM
+                pg_trigger pt
+                LEFT JOIN pg_class pc ON pt.tgrelid = pc.oid
+                LEFT JOIN pg_catalog.pg_namespace pn ON pn.oid = pc.relnamespace
+            WHERE
+                pt.tgisinternal = False
+            """
+
+    @classmethod
+    def fields_from_catalog_row(cls, row: StateTuple) -> dict[str, Any]:
+        # The row's schema is the table's: a trigger has none of its own
+        return {
+            **super().fields_from_catalog_row(row),
+            "schema": None,
+            "on_table": (row.schemaname, str(row.args)),
+        }
+
     # schema inherited from Samizdat (defaults to "public")
     # The actual schema used is derived from on_table in fq()
 
@@ -363,6 +463,28 @@ class SamizdatIndex(Samizdat):
     method: str = "btree"
 
     @classmethod
+    def catalog_query(cls) -> str:
+        return f"""
+            SELECT
+                n.nspname AS schemaname,
+                ic.relname AS indexname,
+                'INDEX' AS objecttype,
+                pg_catalog.obj_description(ic.oid, 'pg_class') AS commentcontent,
+                tc.relname AS args,
+                NULL AS definition_hash
+            FROM pg_catalog.pg_index i
+            JOIN pg_catalog.pg_class ic ON ic.oid = i.indexrelid
+            JOIN pg_catalog.pg_namespace n ON n.oid = ic.relnamespace
+            JOIN pg_catalog.pg_class tc ON tc.oid = i.indrelid
+            WHERE ic.relkind IN ('i', 'I')  -- 'I': an index on a partitioned table
+                AND {_NOT_A_SYSTEM_SCHEMA}
+            """
+
+    @classmethod
+    def fields_from_catalog_row(cls, row: StateTuple) -> dict[str, Any]:
+        return {**super().fields_from_catalog_row(row), "on_table": (row.schemaname, str(row.args))}
+
+    @classmethod
     def fq(cls):
         return FQTuple(
             schema=FQTuple.fqify(cls.on_table).schema,
@@ -419,6 +541,11 @@ class SamizdatMaterializedView(SamizdatWithSidekicks):
     refresh_concurrently = False
     refresh_triggers = set()
     refresh_unique_columns: tuple[str, ...] = ()
+
+    @classmethod
+    def catalog_query(cls) -> str:
+        return _relation_catalog_query(entitypes.MATVIEW, "'m'")
+
     AUTOREFRESHER_COUNTER = "autorefresher"
 
     @classmethod
@@ -607,6 +734,27 @@ class SamizdatModel(SamizdatQuerySet):
 
 class SamizdatMaterializedModel(SamizdatModel, SamizdatMaterializedView):
     entity_type = entitypes.MATVIEW
+
+
+# One class per kind of object: how get_dbstate finds them and how dbinfo_to_class rebuilds them.
+# A new entity type is a class here; tests check every entitypes member has exactly one.
+ENTITY_CLASSES: tuple[type[Samizdat], ...] = (
+    SamizdatView,
+    SamizdatMaterializedView,
+    SamizdatTable,
+    SamizdatFunction,
+    SamizdatTrigger,
+    SamizdatIndex,
+)
+
+# The classes users subclass. A subclass of one of these, but not one of these itself, is a samizdat.
+BASE_CLASSES: tuple[type[Samizdat], ...] = (
+    *ENTITY_CLASSES,
+    SamizdatQuerySet,
+    SamizdatMaterializedQuerySet,
+    SamizdatModel,
+    SamizdatMaterializedModel,
+)
 
 
 def sd_is_view(sd: Any) -> TypeGuard[SamizdatView]:

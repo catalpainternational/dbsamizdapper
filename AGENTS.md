@@ -39,7 +39,7 @@ Use `uv run …` for anything else; never `pip install` into `.venv`.
 
 | Path | What |
 |---|---|
-| `dbsamizdat/samizdat.py` | the classes users subclass, and their SQL generation |
+| `dbsamizdat/samizdat.py` | the classes users subclass, their SQL generation, and how each kind is found in the database (`catalog_query`, `from_catalog_row`). A new kind of object is one class, listed in `ENTITY_CLASSES` and in `loader.SamizType`, plus a style in `graphvizdot.NODE_STYLES`; tests fail until all three exist |
 | `dbsamizdat/samtypes.py` | `FQTuple` (object names), protocols, the `SamizdatMeta` metaclass |
 | `dbsamizdat/libgraph.py` | dependency graph: checks, sorting, sidekicks (autorefresh triggers) |
 | `dbsamizdat/libdb.py` | reading signed objects back from the database |

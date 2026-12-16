@@ -5,7 +5,7 @@ from collections import Counter  # noqa: TC003
 from collections.abc import Callable, Iterable  # noqa: TC003
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, NamedTuple, Protocol, runtime_checkable
 
 from dbsamizdat.exceptions import UnsuitableNameError
 
@@ -21,6 +21,17 @@ PG_IDENTIFIER_VERBOTEN = set('"')
 # be raised if this is exceeded.
 # The size here is chosen to retain short-ish trigger names without running into problems
 # all too soon.
+
+
+class StateTuple(NamedTuple):
+    """One signed object as read from the database catalog"""
+
+    schemaname: str
+    viewname: str  # the object's name, whatever its type
+    objecttype: str  # an entitypes name
+    commentcontent: str
+    args: str | None  # a function's arguments, or the table a trigger or index is on
+    definition_hash: str | None
 
 
 class entitypes(Enum):

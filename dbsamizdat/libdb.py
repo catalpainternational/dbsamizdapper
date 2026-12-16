@@ -4,144 +4,29 @@ from json import loads as jsonloads
 from typing import NamedTuple
 
 from dbsamizdat.loader import SamizType, filter_sds
-from dbsamizdat.samizdat import Samizdat
+from dbsamizdat.samizdat import ENTITY_CLASSES, Samizdat
 
-from . import (
-    SamizdatFunction,
-    SamizdatIndex,
-    SamizdatMaterializedView,
-    SamizdatTable,
-    SamizdatTrigger,
-    SamizdatView,
-)
-from .samtypes import Cursor, entitypes
+from .samtypes import Cursor, StateTuple, entitypes
 
 COMMENT_MAGIC = """{"dbsamizdat": {"version":"""
-
-
-class StateTuple(NamedTuple):
-    schemaname: str
-    viewname: str
-    objecttype: str
-    commentcontent: str
-    args: str | None
-    definition_hash: str | None
 
 
 def get_dbstate(
     cursor: "Cursor",
 ) -> Iterable[StateTuple]:
     """
-    Capture and annotate the current DB state (functions, views and triggers)
-    Identifies DBSamizdat managed objects based on their "comment".
-    Returns the schema; function / view / object name; "type"; and
-    comment embedded in the hash
-    "Functions" also include parameters
+    Every object in the database that carries a dbsamizdat signature, one StateTuple each,
+    with the definition hash taken from the signature. Each entity class supplies its own
+    catalog query.
     """
-
-    function_filter = "p.prokind NOT IN ('a', 'w', 'p')"
-
-    fetches = {
-        entitypes.VIEW: """
-            SELECT n.nspname AS schemaname,
-                c.relname AS viewname,
-                'VIEW' as objecttype,
-                pg_catalog.obj_description(c.oid, 'pg_class') AS commentcontent,
-                NULL as args,
-                NULL as definition_hash
-            FROM pg_catalog.pg_class c
-            LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-            WHERE c.relkind = 'v'
-                AND n.nspname <> 'pg_catalog'
-                AND n.nspname <> 'information_schema'
-                AND n.nspname !~ '^pg_toast'
-            """,
-        entitypes.MATVIEW: """
-            SELECT n.nspname,
-                c.relname,
-                'MATVIEW',
-                pg_catalog.obj_description(c.oid, 'pg_class') AS commentcontent,
-                NULL as args,
-                NULL as definition_hash
-            FROM pg_catalog.pg_class c
-            LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-            WHERE c.relkind = 'm'
-                AND n.nspname <> 'pg_catalog'
-                AND n.nspname <> 'information_schema'
-                AND n.nspname !~ '^pg_toast'
-            """,
-        entitypes.TABLE: """
-            SELECT n.nspname AS schemaname,
-                c.relname AS viewname,
-                'TABLE' as objecttype,
-                pg_catalog.obj_description(c.oid, 'pg_class') AS commentcontent,
-                NULL as args,
-                NULL as definition_hash
-            FROM pg_catalog.pg_class c
-            LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-            WHERE c.relkind IN ('r', 'p')  -- 'p': a partitioned table
-                AND n.nspname <> 'pg_catalog'
-                AND n.nspname <> 'information_schema'
-                AND n.nspname !~ '^pg_toast'
-            """,
-        entitypes.FUNCTION: f"""
-            SELECT n.nspname,
-                p.proname,
-                'FUNCTION',
-                pg_catalog.obj_description(p.oid, 'pg_proc'),
-                pg_catalog.pg_get_function_identity_arguments(p.oid) AS args,
-                NULL as definition_hash
-            FROM pg_catalog.pg_proc p
-            LEFT JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-            WHERE {function_filter}
-                AND n.nspname <> 'pg_catalog'
-                AND n.nspname <> 'information_schema'
-            """,
-        entitypes.TRIGGER: """
-            SELECT
-                pn.nspname,
-                pt.tgname,
-                'TRIGGER',
-                pg_catalog.obj_description(pt.oid, 'pg_trigger') AS commentcontent,
-                pc.relname,
-                NULL as definition_hash
-            FROM
-                pg_trigger pt
-                LEFT JOIN pg_class pc ON pt.tgrelid = pc.oid
-                LEFT JOIN pg_catalog.pg_namespace pn ON pn.oid = pc.relnamespace
-            WHERE
-                pt.tgisinternal = False
-            """,
-        entitypes.INDEX: """
-            SELECT
-                n.nspname AS schemaname,
-                ic.relname AS indexname,
-                'INDEX' AS objecttype,
-                pg_catalog.obj_description(ic.oid, 'pg_class') AS commentcontent,
-                tc.relname AS args,
-                NULL AS definition_hash
-            FROM pg_catalog.pg_index i
-            JOIN pg_catalog.pg_class ic ON ic.oid = i.indexrelid
-            JOIN pg_catalog.pg_namespace n ON n.oid = ic.relnamespace
-            JOIN pg_catalog.pg_class tc ON tc.oid = i.indrelid
-            WHERE ic.relkind IN ('i', 'I')  -- 'I': an index on a partitioned table
-                AND n.nspname <> 'pg_catalog'
-                AND n.nspname <> 'information_schema'
-                AND n.nspname !~ '^pg_toast'
-            """,
-    }
-
-    for fetch_query in fetches.values():
-        cursor.execute(fetch_query)
+    for entity_class in ENTITY_CLASSES:
+        cursor.execute(entity_class.catalog_query())
         items = (StateTuple(*c) for c in cursor.fetchall())
-        # Comment is the last item in the query
         for item in items:
             if not (item.commentcontent and item.commentcontent.startswith(COMMENT_MAGIC)):
                 continue
             try:
                 meta = jsonloads(item.commentcontent)["dbsamizdat"]
-                # This is probably? a DBSamizdat
-                # Get the hash value from the comment
                 hashattr = "sql_template_hash" if meta["version"] == 0 else "definition_hash"
                 yield item._replace(definition_hash=meta[hashattr])
             except Exception as E:
@@ -149,51 +34,14 @@ def get_dbstate(
                 continue
 
 
+_ENTITY_CLASS_FOR = {c.entity_type: c for c in ENTITY_CLASSES}
+
+
 def dbinfo_to_class(info: StateTuple) -> type[Samizdat]:
     """
     Reconstruct a class out of information found in the DB
     """
-    typemap = {
-        c.entity_type: c
-        for c in (
-            SamizdatView,
-            SamizdatMaterializedView,
-            SamizdatTable,
-            SamizdatFunction,
-            SamizdatTrigger,
-            SamizdatIndex,
-        )
-    }
-
-    entity_type = entitypes[info.objecttype]
-    classfields: dict[str, str | tuple[str, str] | None] = {
-        "schema": info.schemaname,
-        "implanted_hash": str(info.definition_hash),
-    }
-    if entity_type == entitypes.FUNCTION:
-        classfields.update(
-            {
-                "function_arguments_signature": str(info.args),
-                "function_name": info.viewname,
-            }
-        )
-    elif entity_type == entitypes.TRIGGER:
-        table = str(info.args)
-        classfields.update(
-            {
-                "schema": None,
-                "on_table": (info.schemaname, table),
-            }
-        )
-    elif entity_type == entitypes.INDEX:
-        table = str(info.args)
-        classfields.update(
-            {
-                "on_table": (info.schemaname, table),
-            }
-        )
-    klass: type[Samizdat] = type(info.viewname, (typemap[entitypes[info.objecttype]],), classfields)
-    return klass
+    return _ENTITY_CLASS_FOR[entitypes[info.objecttype]].from_catalog_row(info)
 
 
 class DBComparison(NamedTuple):
