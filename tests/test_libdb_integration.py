@@ -222,3 +222,72 @@ def test_dbinfo_to_class_handles_materialized_views(clean_db):
 
     assert reconstructed is not None
     assert reconstructed.fq() == TestMatView.fq()
+
+
+@pytest.mark.integration
+def test_every_entity_type_reads_back_as_the_class_that_made_it(clean_db, test_schema):
+    """
+    One object of each kind, synced and read back from the database. Each class rebuilt from the
+    catalog must match its source, so that sync sees nothing to change.
+    """
+    from dbsamizdat import (
+        SamizdatFunction,
+        SamizdatIndex,
+        SamizdatMaterializedView,
+        SamizdatTable,
+        SamizdatTrigger,
+    )
+    from dbsamizdat.runner.helpers import get_sds
+
+    class RbSource(SamizdatTable):
+        sql_template = "${preamble} (id int, touched timestamptz) ${postamble}"
+
+    class RbParted(SamizdatTable):
+        sql_template = "${preamble} (id int, k int) PARTITION BY RANGE (k) ${postamble}"
+
+    class RbPartedIdx(SamizdatIndex):  # relkind 'I': an index on a partitioned table
+        on_table = RbParted
+        deps_on = {RbParted}
+        sql_template = "${preamble} (k);"
+
+    class RbElsewhere(SamizdatView):
+        schema = test_schema
+        sql_template = "${preamble} SELECT 1 AS one ${postamble}"
+
+    class RbDouble(SamizdatFunction):
+        function_arguments_signature = "x INT"
+        sql_template = "${preamble} RETURNS int AS $BODY$ SELECT x * 2 $BODY$ LANGUAGE sql IMMUTABLE;"
+
+    class RbTouch(SamizdatFunction):
+        sql_template = "${preamble} RETURNS trigger AS $BODY$ BEGIN NEW.touched = now(); RETURN NEW; END; $BODY$ LANGUAGE plpgsql;"
+
+    class RbTouchTrigger(SamizdatTrigger):
+        on_table = RbSource
+        condition = "BEFORE UPDATE"
+        deps_on = {RbSource, RbTouch}
+        sql_template = f"${{preamble}} FOR EACH ROW EXECUTE PROCEDURE {RbTouch.db_object_identity()};"
+
+    class RbSummary(SamizdatMaterializedView):  # adds a refresh function, triggers and a unique index
+        deps_on = {RbSource}
+        refresh_triggers = {RbSource}
+        refresh_concurrently = True
+        refresh_unique_columns = ("n",)
+        sql_template = f"${{preamble}} SELECT count(*) AS n FROM {RbSource.db_object_identity()} ${{postamble}}"
+
+    defined = get_sds(
+        samizdats=[RbSource, RbParted, RbPartedIdx, RbElsewhere, RbDouble, RbTouch, RbTouchTrigger, RbSummary]
+    )
+    cmd_sync(clean_db, defined)
+
+    with get_cursor(clean_db) as cursor:
+        rebuilt = [dbinfo_to_class(s) for s in get_dbstate(cursor)]
+        comparison = dbstate_equals_definedstate(cursor, defined)
+
+    # What sync compares: head_id, with the type and name to make a failure readable. Not fq() or
+    # schema: PostgreSQL respells function arguments ("x integer"), and triggers come back schema-less.
+    def described(classes):
+        return sorted((c.entity_type.name, c.get_name(), c.head_id()) for c in classes)
+
+    assert described(rebuilt) == described(defined)
+    assert {c.entity_type.name for c in rebuilt} == {"TABLE", "INDEX", "VIEW", "FUNCTION", "TRIGGER", "MATVIEW"}
+    assert comparison.issame, (comparison.excess_dbstate, comparison.excess_definedstate)

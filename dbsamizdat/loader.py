@@ -6,6 +6,7 @@ from logging import getLogger
 from typing import Any, TypeGuard
 
 from dbsamizdat.samizdat import (
+    BASE_CLASSES,
     Samizdat,
     SamizdatFunction,
     SamizdatIndex,
@@ -22,6 +23,7 @@ from dbsamizdat.samizdat import (
 type SamizType = type[
     Samizdat
     | SamizdatFunction
+    | SamizdatIndex
     | SamizdatMaterializedModel
     | SamizdatMaterializedQuerySet
     | SamizdatMaterializedView
@@ -44,19 +46,7 @@ def filter_sds(inputklass: Any) -> TypeGuard[SamizType]:
     Returns subclasses of subclasses of "samizdat"
     These are the classes which would be user-specified
     """
-    subclasses_of = (
-        SamizdatFunction,
-        SamizdatIndex,
-        SamizdatMaterializedModel,
-        SamizdatMaterializedQuerySet,
-        SamizdatMaterializedView,
-        SamizdatModel,
-        SamizdatQuerySet,
-        SamizdatTable,
-        SamizdatTrigger,
-        SamizdatView,
-    )
-    return inspect.isclass(inputklass) and issubclass(inputklass, subclasses_of) and inputklass not in subclasses_of
+    return inspect.isclass(inputklass) and issubclass(inputklass, BASE_CLASSES) and inputklass not in BASE_CLASSES
 
 
 def get_samizdats() -> Iterable[SamizType]:
