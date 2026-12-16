@@ -5,22 +5,21 @@ description = "Blissfully naive PostgreSQL database object manager for views, ma
 authors = [{name = "Josh Brooks", email = "josh@catalpa.io"}]
 maintainers = [{name = "Josh Brooks", email = "josh@catalpa.io"}]
 readme = {file = "README.md", content-type = "text/markdown"}
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 license = {file = "LICENSE.txt"}
 keywords = ["postgresql", "database", "views", "materialized-views", "django", "sql"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
-    "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Database",
     "Topic :: Database :: Front-Ends",
     "Typing :: Typed",
 ]
 dependencies = [
-    "pytest-cov>=7.0.0",
     "toposort>=1.10",
 ]
 
@@ -35,26 +34,26 @@ dbsamizdat = "dbsamizdat.runner.cli:main"
 
 [project.optional-dependencies]
 django = [
-    "django>=4.2,<5.0",
-    "django-stubs>=4.2.0",
+    "django>=5.2.17",
 ]
 
 psycopg3 = [
-    "psycopg[binary]>=3.1.9",
+    "psycopg[binary]>=3.2",
 ]
 
 [dependency-groups]
 dev = [
     "ruff==0.8.4",
     "mypy>=1.3.0",
+    "django-stubs>=5.2",
     "types-toposort>=1.10.0.0",
     "python-dotenv>=1.0.0",
 ]
 
 testing = [
-    "pytest>=7.3.1",
-    "pytest-cov>=4.1.0",
-    "psycopg2-binary",
+    "pytest>=9.0",
+    "pytest-cov>=7.0",
+    "psycopg2-binary>=2.9.10",
     "types-psycopg2",
 ]
 
