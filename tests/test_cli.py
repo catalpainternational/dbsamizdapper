@@ -152,8 +152,19 @@ def test_cli_default_values():
 
     args = parser.parse_args(["sync", "postgresql:///test", "module"])
     assert args.verbosity == 1
-    assert args.txdiscipline == "checkpoint"  # Default from argparse
+    assert args.txdiscipline == "jumbo"
     assert args.in_django is False
     # log_rather_than_print defaults to False when augment_argument_parser is called with default
     # but it's set in the defaults dict, so check what's actually set
     assert hasattr(args, "log_rather_than_print")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("command", ["sync", "refresh", "nuke"])
+def test_manage_py_commands_default_to_one_transaction(command):
+    """manage.py dbsamizdat uses the same parser; its default must match the API and migrate hooks."""
+    parser = argparse.ArgumentParser()
+    augment_argument_parser(parser, in_django=True)
+
+    args = parser.parse_args([command])
+    assert args.txdiscipline == "jumbo"

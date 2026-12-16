@@ -65,8 +65,8 @@ def augment_argument_parser(p: "ArgumentParser", in_django=False, log_rather_tha
                 txstyle.JUMBO.value,
                 txstyle.DRYRUN.value,
             ),
-            default=txstyle.CHECKPOINT.value,
-            help=f"""Transaction discipline. The "{txstyle.CHECKPOINT.value}" level commits after every dbsamizdat-level action. The safe default of "{txstyle.JUMBO.value}" creates one large transaction. "{txstyle.DRYRUN.value}" also creates one large transaction, but rolls it back.""",
+            default=txstyle.JUMBO.value,
+            help=f"""Transaction discipline. The default, "{txstyle.JUMBO.value}", commits once at the end, so a failure changes nothing. "{txstyle.CHECKPOINT.value}" commits after each finished object, so a failure keeps the objects done so far. "{txstyle.DRYRUN.value}" runs everything and rolls it back.""",
         )
 
     p.set_defaults(
