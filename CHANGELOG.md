@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-16
+
 ### Changed
 - Every command except `nuke` chooses its samizdats by one rule (see the Python API page). With no
   modules named (`None`, `[]` or `()`), outside Django, `diff`, `printdot` and `get_sds` now use
@@ -190,7 +192,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Various bug fixes from modernization effort
 
-[Unreleased]: https://github.com/catalpainternational/dbsamizdapper/compare/0.3.1...HEAD
+[Unreleased]: https://github.com/catalpainternational/dbsamizdapper/compare/0.3.2...HEAD
+[0.3.2]: https://github.com/catalpainternational/dbsamizdapper/compare/0.3.1...0.3.2
 [0.3.1]: https://github.com/catalpainternational/dbsamizdapper/compare/0.3.0...0.3.1
 [0.3.0]: https://github.com/catalpainternational/dbsamizdapper/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/catalpainternational/dbsamizdapper/compare/0.1.0...0.2.0
