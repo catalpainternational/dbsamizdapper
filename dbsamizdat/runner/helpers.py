@@ -4,7 +4,7 @@ Helper functions for runner module.
 This module contains utility functions used by the command runner:
 - vprint: Conditional printing/logging
 - timer: Timing generator for performance monitoring
-- get_sds: Samizdat discovery and sorting
+- choose_samizdats, get_sds: which samizdats a run covers
 - import_samizdat_modules: Import modules containing samizdat classes
 """
 
@@ -88,27 +88,55 @@ def import_samizdat_modules(module_names: list[str]):
     return modules
 
 
+def choose_samizdats(
+    in_django: bool = False,
+    samizdats: list[SamizType] | None = None,
+    samizdatmodules: list[str] | tuple[str, ...] | None = None,
+) -> set[SamizType]:
+    """
+    The samizdats a run covers, before they are checked and sorted.
+
+    The first source given wins:
+
+    1. the classes passed in `samizdats` (an empty list means none);
+    2. the modules named in `samizdatmodules`;
+    3. in Django, the installed apps' `dbsamizdat_defs` and the `DBSAMIZDAT_MODULES` setting;
+    4. outside Django, every samizdat class the program has imported.
+
+    An empty `samizdatmodules` (`[]` or `()`) means no modules were named, the same as `None`.
+    """
+    if samizdats is not None:
+        return set(samizdats)
+    if samizdatmodules:
+        modules = import_samizdat_modules(list(samizdatmodules))
+        return {sd for module in modules for sd in samizdats_in_module(module)}
+    if in_django:
+        return set(autodiscover_samizdats())
+    return set(get_samizdats())
+
+
+def checked_and_sorted(samizdats: set[SamizType]):
+    """
+    Check the samizdats, add their sidekicks and sort them in dependency order.
+
+    Raises:
+        NameClashError, DanglingReferenceError, DependencyCycleError, TypeConfusionError
+    """
+    sanity_check(samizdats)
+    sorted_sds = list(depsort_with_sidekicks(samizdats))
+    sanity_check(sorted_sds)  # again: the sidekicks are new
+    return sorted_sds
+
+
 def get_sds(
     in_django: bool = False,
     samizdats: list[SamizType] | None = None,
-    samizdatmodules: list[str] | None = None,
+    samizdatmodules: list[str] | tuple[str, ...] | None = None,
 ):
     """
-    Get and validate samizdats from various sources.
+    The samizdats a run covers, checked and sorted in dependency order, sidekicks included.
 
-    Samizdats may be defined by:
-    - An explicit list (samizdats parameter) - takes highest precedence
-    - Module names (samizdatmodules parameter) - imports modules and discovers classes
-    - Autodiscovery (default when not in Django) - finds all imported subclasses
-    - Django module search (when in_django=True) - searches Django apps
-
-    Args:
-        in_django: Whether to use Django autodiscovery
-        samizdats: Optional explicit list of samizdat classes (takes precedence)
-        samizdatmodules: Optional list of module names to import and search
-
-    Returns:
-        list[SamizType]: Samizdats sorted by dependency order
+    Which samizdats are chosen is described in `choose_samizdats`.
 
     Raises:
         NameClashError: If duplicate names detected
@@ -117,39 +145,9 @@ def get_sds(
         TypeConfusionError: If managed/unmanaged confusion
         ImportError: If samizdatmodules contains invalid module names
 
-    Note:
-        Runs sanity_check twice: before and after sorting.
-        Includes auto-generated sidekicks (triggers, functions).
-
     Example:
-        >>> # Using explicit classes
         >>> samizdats = get_sds(samizdats=[MyView, MyTable])
-
-        >>> # Using module names
         >>> samizdats = get_sds(samizdatmodules=["myapp.views", "myapp.models"])
-
-        >>> # Using autodiscovery (finds all imported subclasses)
-        >>> samizdats = get_sds()
+        >>> samizdats = get_sds()  # every samizdat class imported so far
     """
-    if samizdats is not None:
-        # Explicit list takes highest precedence
-        sds = set(samizdats)
-    elif in_django and not samizdatmodules:
-        # The management command takes no module arguments, so it passes an empty list
-        sds = set(autodiscover_samizdats())
-    elif samizdatmodules is not None:
-        # Import modules and discover samizdats within them.
-        # Outside Django an empty list means "no modules" (an empty set);
-        # None means "not specified" (falls through to autodiscovery)
-        modules = import_samizdat_modules(list(samizdatmodules))
-        sds = set()
-        for module in modules:
-            sds.update(samizdats_in_module(module))
-    else:
-        # Autodiscovery: finds all imported Samizdat subclasses
-        sds = set(get_samizdats())
-
-    sanity_check(sds)
-    sorted_sds = list(depsort_with_sidekicks(sds))
-    sanity_check(sorted_sds)
-    return sorted_sds
+    return checked_and_sorted(choose_samizdats(in_django, samizdats, samizdatmodules))

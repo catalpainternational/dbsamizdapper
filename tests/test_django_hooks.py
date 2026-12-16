@@ -75,6 +75,7 @@ def smart_migrations(monkeypatch, django_setup):
     Smart migrations with two views, one reading the content types table and one not.
     """
     import dbsamizdat.apps
+    import dbsamizdat.runner.helpers
     from dbsamizdat import SamizdatView
 
     class ReadsContentTypes(SamizdatView):
@@ -90,7 +91,7 @@ def smart_migrations(monkeypatch, django_setup):
 
     samizdats = [ReadsContentTypes, BuiltOnIt, Unrelated]
     monkeypatch.setattr(dbsamizdat.apps, "SMART_MIGRATIONS", True)
-    monkeypatch.setattr(dbsamizdat.apps, "get_samizdats", lambda: samizdats)
+    monkeypatch.setattr(dbsamizdat.runner.helpers, "autodiscover_samizdats", lambda: samizdats)
     return samizdats
 
 
@@ -141,6 +142,31 @@ def test_smart_migrations_drop_everything_when_the_database_is_out_of_step(smart
     premigrate_handler(None, plan=plan, using="default", apps=apps, verbosity=0)
 
     assert signed_objects() == []
+
+
+def test_smart_migrations_compare_the_database_with_the_apps_samizdats(django_setup, clean_db, monkeypatch):
+    """
+    The smart pre-migrate check must look at what post-migrate syncs: the apps' samizdats. It
+    used to look at every class the program had imported, so a class outside the apps could stop
+    the migration with a name clash, or make the database look out of step and drop everything.
+    """
+    from django.apps import apps
+
+    import dbsamizdat.apps
+    from dbsamizdat import SamizdatView
+    from dbsamizdat.apps import premigrate_handler
+    from dbsamizdat.django_api import sync
+
+    class ImportedButNotInAnApp(SamizdatView):
+        sql_template = "${preamble} SELECT 1 AS one ${postamble}"
+
+    sync()
+    monkeypatch.setattr(dbsamizdat.apps, "SMART_MIGRATIONS", True)
+
+    plan = [(a_migration(add_a_field_to_content_types()), False)]
+    premigrate_handler(None, plan=plan, using="default", apps=apps, verbosity=0)
+
+    assert signed_objects() == SAMPLE_APP_OBJECTS
 
 
 def test_tables_affected_by_reads_the_migration_plan(django_setup):

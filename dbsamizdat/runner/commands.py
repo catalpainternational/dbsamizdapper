@@ -21,7 +21,7 @@ from ..samtypes import FQTuple
 from ..util import nodenamefmt
 from .context import get_cursor
 from .executor import executor
-from .helpers import get_sds, vprint
+from .helpers import checked_and_sorted, choose_samizdats, get_sds, vprint
 from .types import ArgType
 
 
@@ -39,34 +39,18 @@ def cmd_refresh(args: ArgType):
         - Uses concurrent refresh when allowed
     """
     with get_cursor(args) as cursor:
-        # Use None (not []) to allow autodiscovery when samizdatmodules not specified
-        samizdatmodules = getattr(args, "samizdatmodules", None)
-
-        # Get database state first to filter autodiscovery results
         db_state = list(get_dbstate(cursor))
-        # Schema and name only: PostgreSQL gives a function's arguments back in its own spelling
-        # ("x integer" for "x INT"), so comparing them would drop functions that are there
-        db_names = {(s.schemaname, s.viewname) for s in db_state}
+        samizdatmodules = getattr(args, "samizdatmodules", None)
+        chosen = choose_samizdats(args.in_django, samizdatmodules=samizdatmodules)
 
-        # No modules given: as in cmd_sync, use the samizdats this program has imported (in
-        # Django, the apps' definitions), keeping only those in the database so that unrelated
-        # classes with clashing names do not stop the refresh
-        if samizdatmodules == []:
-            # Get all samizdats from autodiscovery (without sanity_check to avoid NameClashError)
-            from ..libgraph import depsort_with_sidekicks
-            from ..loader import autodiscover_samizdats, get_samizdats
-
-            # In Django, load the apps' definitions: nothing may have imported them yet
-            all_samizdats = set(autodiscover_samizdats() if args.in_django else get_samizdats())
-            # Filter to only those that exist in the database (avoids NameClashError from test classes)
-            filtered_samizdats = {sd for sd in all_samizdats if (sd.fq().schema, sd.fq().object_name) in db_names}
-            # Now run sanity_check and sorting on the filtered set
-            from ..libgraph import sanity_check
-
-            sanity_check(filtered_samizdats)
-            samizdats = list(depsort_with_sidekicks(filtered_samizdats))
-        else:
-            samizdats = get_sds(args.in_django, samizdatmodules=samizdatmodules)
+        if not samizdatmodules:
+            # No modules named: keep only the samizdats that are in the database, so that
+            # unrelated imported classes with clashing names do not stop the refresh. Compare
+            # schema and name only: PostgreSQL gives a function's arguments back in its own
+            # spelling ("x integer" for "x INT"), so comparing them would drop functions
+            db_names = {(s.schemaname, s.viewname) for s in db_state}
+            chosen = {sd for sd in chosen if (sd.fq().schema, sd.fq().object_name) in db_names}
+        samizdats = checked_and_sorted(chosen)
 
         matviews = [sd for sd in samizdats if sd_is_matview(sd)]
 
@@ -114,10 +98,8 @@ def cmd_sync(args: ArgType, samizdatsIn: list[SamizType] | None = None):
         Uses cascade drops so order doesn't matter.
         Re-reads DB state after drops due to cascading effects.
     """
-    samizdatmodules = getattr(args, "samizdatmodules", None) or []
-    samizdats = tuple(get_sds(False, samizdatsIn, samizdatmodules)) or tuple(
-        get_sds(args.in_django, samizdatmodules=None if samizdatmodules == [] else samizdatmodules)
-    )
+    # An empty list of samizdats counts as none given, as it always has for sync
+    samizdats = get_sds(args.in_django, samizdatsIn or None, getattr(args, "samizdatmodules", None))
 
     with get_cursor(args) as cursor:
         db_compare = dbstate_equals_definedstate(cursor, samizdats)
@@ -177,8 +159,7 @@ def cmd_diff(args: ArgType):
         103: Both have excess objects
     """
     with get_cursor(args) as cursor:
-        samizdatmodules = getattr(args, "samizdatmodules", None) or []
-        samizdats = get_sds(args.in_django, samizdatmodules=samizdatmodules)
+        samizdats = get_sds(args.in_django, samizdatmodules=getattr(args, "samizdatmodules", None))
         db_compare = dbstate_equals_definedstate(cursor, samizdats)
         if db_compare.issame:
             vprint(args, "No differences.")
@@ -229,8 +210,7 @@ def cmd_printdot(args: ArgType):
     Example:
         $ dbsamizdat printdot | dot -Tpng > graph.png
     """
-    samizdatmodules = getattr(args, "samizdatmodules", None) or []
-    print("\n".join(dot(get_sds(args.in_django, samizdatmodules=samizdatmodules))))
+    print("\n".join(dot(get_sds(args.in_django, samizdatmodules=getattr(args, "samizdatmodules", None)))))
 
 
 def cmd_nuke(args: ArgType, samizdats: list[SamizType] | None = None):

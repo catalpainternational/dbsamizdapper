@@ -6,7 +6,7 @@ into focused modules for better maintainability and testability.
 
 Modules:
     types.py - Type definitions (ArgType, txstyle, ACTION)
-    helpers.py - Utility functions (vprint, timer, get_sds)
+    helpers.py - Utility functions (vprint, timer, get_sds, choose_samizdats)
     context.py - Database connection management (get_cursor, txi_finalize)
     executor.py - Command execution engine (executor)
     commands.py - Command implementations (cmd_*)

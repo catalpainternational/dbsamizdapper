@@ -18,9 +18,8 @@ from django.db.models.signals import post_migrate, pre_migrate
 from dbsamizdat.samtypes import FQTuple
 
 from .libdb import dbstate_equals_definedstate
-from .libgraph import depsort_with_sidekicks, sanity_check, subtree_depends, unmanaged_refs
-from .loader import get_samizdats
-from .runner import ArgType, cmd_nuke, cmd_sync, get_cursor, txstyle
+from .libgraph import subtree_depends, unmanaged_refs
+from .runner import ArgType, cmd_nuke, cmd_sync, get_cursor, get_sds, txstyle
 
 DBCONN = "default"  # Only migrations on the default DB connections are supported. For now.
 SMART_MIGRATIONS = getattr(settings, "DBSAMIZDAT_SMART_MIGRATIONS", False)  # Don't use with custom Operations!
@@ -114,7 +113,8 @@ def premigrate_handler(sender, **kwargs):
         nuke(**kwargs)
         return
 
-    samizdats = list(depsort_with_sidekicks(sanity_check(set(get_samizdats()))))
+    # The samizdats post-migrate will sync
+    samizdats = get_sds(in_django=True)
     with get_django_cursor() as cursor:
         db_compare = dbstate_equals_definedstate(cursor, samizdats)
     if not db_compare.issame:
