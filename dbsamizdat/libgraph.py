@@ -136,7 +136,7 @@ def sanity_check(samizdats: Iterable[SamizType]) -> Iterable[SamizType]:
         sd.validate_name()
     sd_fqs = {sd.fq() for sd in samizdats}
     sd_deps = set(chain(*(sd.fqdeps_on() for sd in samizdats)))
-    sd_deps_unmanaged = set(chain(*(sd.deps_on_unmanaged for sd in samizdats)))
+    sd_deps_unmanaged = {FQTuple.fqify(dep) for sd in samizdats for dep in sd.deps_on_unmanaged}
 
     # are there any classes with ambiguous DB identity?
     cnt = Counter(sd.db_object_identity() for sd in samizdats)

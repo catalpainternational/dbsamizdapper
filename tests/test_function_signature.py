@@ -483,3 +483,34 @@ def test_signing_with_several_candidates_lists_them(clean_db):
     finally:
         with get_cursor(clean_db) as cursor:
             cursor.execute('DROP FUNCTION IF EXISTS "public"."Twice"(text)')
+
+
+@pytest.mark.integration
+def test_signing_the_one_candidate_can_still_fail(clean_db, monkeypatch):
+    """If commenting on the signature found in the database fails too, say so: never leave it unsigned"""
+    import sys
+
+    # The module, not the function of the same name that dbsamizdat.runner exports
+    executor_module = sys.modules["dbsamizdat.runner.executor"]
+    monkeypatch.setattr(executor_module, "function_signatures_in_db", lambda *_: ["no_such_type"])
+
+    with pytest.raises(FunctionSignatureError) as raised:
+        cmd_sync(clean_db, [OptionAMissingSignature])
+    assert raised.value.candidate_arguments == ["no_such_type"]
+
+
+@pytest.mark.integration
+def test_a_view_that_fails_to_sign_is_a_plain_error(clean_db):
+    """Looking up the real signature is only for functions; anything else fails as it is"""
+    from dbsamizdat import SamizdatView
+    from dbsamizdat.exceptions import DatabaseError
+
+    class SignsTheWrongThing(SamizdatView):
+        sql_template = "${preamble} SELECT 1 ${postamble}"
+
+        @classmethod
+        def sign(cls, cursor):  # noqa: ARG003 - same signature as the method it replaces
+            return "COMMENT ON VIEW no_such_view IS 'x';"
+
+    with pytest.raises(DatabaseError, match="sign failed"):
+        cmd_sync(clean_db, [SignsTheWrongThing])

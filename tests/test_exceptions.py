@@ -221,3 +221,22 @@ def test_database_error_without_template_context():
     assert "create failed" in error_str
     assert "CREATE VIEW test AS SELECT 1" in error_str
     # Should not crash without template context
+
+
+def test_hint_for_create_function_written_out_after_the_preamble():
+    from dbsamizdat.exceptions import _detect_error_pattern
+
+    sql = 'CREATE FUNCTION "public"."f"()\n CREATE FUNCTION "public"."f"() RETURNS int AS $BODY$ SELECT 1 $BODY$ LANGUAGE sql;'
+
+    assert _detect_error_pattern('syntax error at or near "CREATE"', sql) == (
+        "CREATE FUNCTION appears twice: the template starts with ${preamble}, which already "
+        "holds CREATE FUNCTION and the arguments, and then writes its own. Keep one of the two."
+    )
+
+
+def test_no_doubled_head_hint_for_a_single_create_function():
+    from dbsamizdat.exceptions import _detect_error_pattern
+
+    sql = 'CREATE FUNCTION "public"."f"() RETURNS int AS $BODY$ SELECT 1 $BODY$ LANGUAGE sql; CREATE TABLE t ()'
+
+    assert _detect_error_pattern('syntax error at or near "CREATE"', sql) is None

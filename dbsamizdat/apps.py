@@ -115,7 +115,8 @@ def premigrate_handler(sender, **kwargs):
         return
 
     samizdats = list(depsort_with_sidekicks(sanity_check(set(get_samizdats()))))
-    db_compare = dbstate_equals_definedstate(get_django_cursor(), samizdats)
+    with get_django_cursor() as cursor:
+        db_compare = dbstate_equals_definedstate(cursor, samizdats)
     if not db_compare.issame:
         # There's unsynced samizdat state, and we can't tell if
         # a) new state depends on the post-migrate state or the pre-migrate state

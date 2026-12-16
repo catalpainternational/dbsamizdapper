@@ -58,9 +58,10 @@ def cmd_refresh(args: ArgType):
         if args.belownodes and samizdatmodules == []:
             # Get all samizdats from autodiscovery (without sanity_check to avoid NameClashError)
             from ..libgraph import depsort_with_sidekicks
-            from ..loader import get_samizdats
+            from ..loader import autodiscover_samizdats, get_samizdats
 
-            all_samizdats = set(get_samizdats())
+            # In Django, load the apps' definitions: nothing may have imported them yet
+            all_samizdats = set(autodiscover_samizdats() if args.in_django else get_samizdats())
             # Filter to only those that exist in the database (avoids NameClashError from test classes)
             filtered_samizdats = {sd for sd in all_samizdats if sd.fq() in db_fqs}
             # Now run sanity_check and sorting on the filtered set
@@ -152,16 +153,12 @@ def cmd_sync(args: ArgType, samizdatsIn: list[SamizType] | None = None):
                     continue
                 yield "create", sd, sd.create()
                 yield "sign", sd, sd.sign(cursor)
+                # Fill a new materialized view straight away, so that with checkpoint it is
+                # committed populated: a later sync sees it as in step and would not refresh it
+                if sd_is_matview(sd):
+                    yield "refresh", sd, sd.refresh(concurrent_allowed=False)
 
         executor(creates(), args, cursor, max_namelen=max_namelen, timing=True)
-
-        def refreshes():
-            for sd in filter(sd_is_matview, samizdats):
-                if sd not in db_compare.excess_definedstate:
-                    continue
-                yield "refresh", sd, sd.refresh(concurrent_allowed=False)
-
-        executor(refreshes(), args, cursor, max_namelen=max_namelen, timing=True)
 
 
 def cmd_diff(args: ArgType):

@@ -10,7 +10,7 @@ from contextlib import suppress
 
 from ..exceptions import DatabaseError, FunctionSignatureError
 from ..loader import SamizType
-from ..samizdat import sd_is_function
+from ..samizdat import sd_is_function, sd_is_matview
 from ..samtypes import Cursor, FQTuple
 from ..util import sqlfmt
 from .helpers import timer, vprint
@@ -121,9 +121,11 @@ def executor(
 
             raise DatabaseError(f"{action_totake} failed", dberr, sd, sql, template, substitutions)
         cursor.execute(f"RELEASE SAVEPOINT action_{action_totake};")
-        if args.txdiscipline == txstyle.CHECKPOINT.value and action_totake != "create":
-            # only commit *after* signing, otherwise if later the signing somehow fails
-            # we'll have created an orphan DB object that we don't recognize as ours
+        # With checkpoint, commit only finished objects: not between creating and signing (an
+        # unsigned object is one we would not recognise as ours), nor between signing a new
+        # materialized view and its first refresh (it would stay empty)
+        unfinished = action_totake == "create" or (action_totake == "sign" and sd_is_matview(sd))
+        if args.txdiscipline == txstyle.CHECKPOINT.value and not unfinished:
             cursor.execute("COMMIT;")
 
     if action_cnt:

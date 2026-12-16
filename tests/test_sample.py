@@ -432,3 +432,49 @@ def test_autorefresh_triggers_on_a_shared_table_are_numbered_in_dependency_order
         "t00001_1_autorefresh__on__orders",
         "t00002_0_autorefresh__on__orders",
     ]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("spelling", ["class", "tuple", "string"])
+def test_a_samizdat_declared_as_unmanaged_is_refused(spelling):
+    """deps_on_unmanaged is for objects dbsamizdat does not create; a samizdat there is a mistake"""
+    from dbsamizdat.exceptions import TypeConfusionError
+
+    class Managed(SamizdatView):
+        sql_template = "${preamble} SELECT 1 ${postamble}"
+
+    class Reader(SamizdatView):
+        deps_on_unmanaged = {{"class": Managed, "tuple": ("public", "Managed"), "string": "Managed"}[spelling]}
+        sql_template = "${preamble} SELECT 1 ${postamble}"
+
+    with pytest.raises(TypeConfusionError, match="Managed"):
+        sanity_check({Managed, Reader})
+
+
+@pytest.mark.unit
+def test_objects_with_no_order_between_them_come_out_sorted_by_name():
+    """
+    The order decides autorefresh trigger numbers, so it must not change from run to run;
+    toposort alone leaves objects on one level in set order.
+    """
+    from dbsamizdat.libgraph import depsort
+
+    names = ["Hotel", "Alpha", "Golf", "Charlie", "Foxtrot", "Bravo", "Echo", "Delta"]
+    views = [type(name, (SamizdatView,), {"sql_template": "${preamble} SELECT 1 ${postamble}"}) for name in names]
+
+    assert [str(sd) for sd in depsort(views)] == sorted(names)
+
+
+@pytest.mark.unit
+def test_a_views_refresh_triggers_are_numbered_by_table_name():
+    from dbsamizdat.runner import get_sds
+
+    tables = ["hotel", "alpha", "golf", "charlie", "foxtrot", "bravo", "echo", "delta"]
+
+    class ManyTables(SamizdatMaterializedView):
+        refresh_triggers = set(tables)
+        sql_template = "${preamble} SELECT 1 ${postamble}"
+
+    triggers = [str(sd) for sd in get_sds(samizdats=[ManyTables]) if sd.entity_type.name == "TRIGGER"]
+
+    assert triggers == [f"t00001_{ix}_autorefresh__on__{table}" for ix, table in enumerate(sorted(tables))]

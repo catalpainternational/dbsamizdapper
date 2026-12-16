@@ -57,6 +57,13 @@ def _detect_error_pattern(error_msg: str, sql: str) -> str | None:
             "Remove the signature from either the template or the function_arguments_signature attribute."
         )
 
+    # ${preamble} followed by a CREATE FUNCTION written out by hand
+    if 'syntax error at or near "create"' in error_lower and sql_lower.count("create function") > 1:
+        return (
+            "CREATE FUNCTION appears twice: the template starts with ${preamble}, which already "
+            "holds CREATE FUNCTION and the arguments, and then writes its own. Keep one of the two."
+        )
+
     # Missing CREATE FUNCTION pattern
     if (
         'syntax error at or near "returns"' in error_lower
@@ -154,7 +161,7 @@ class DependencyCycleError(SamizdatException):
         self.samizdats = samizdats
 
     def __str__(self):
-        sd_subjects = ", ".join(self.samizdats)
+        sd_subjects = ", ".join(map(str, self.samizdats))
         return f"{sd_subjects} : {self.message}"
 
 
