@@ -232,3 +232,35 @@ def test_dot_autorefresh_edge_runs_from_table_to_matview():
     lines = "\n".join(dot([Totals])).splitlines()
 
     assert any(line.startswith('"orders" -> "Totals" [arrowhead="dot"') for line in lines)
+
+
+@pytest.mark.unit
+def test_dot_draws_indexes_including_the_one_refresh_unique_columns_adds():
+    """printdot raised KeyError: 'INDEX' for any samizdat index (0.3.0)"""
+    from dbsamizdat import SamizdatIndex
+    from dbsamizdat.libgraph import depsort_with_sidekicks
+
+    class DotTable(SamizdatTable):
+        sql_template = "${preamble} (name text) ${postamble}"
+
+    class DotNameIdx(SamizdatIndex):
+        on_table = DotTable
+        sql_template = "${preamble} (name);"
+
+    class DotUniqueMatView(SamizdatMaterializedView):
+        refresh_concurrently = True
+        refresh_unique_columns = ("n",)
+        sql_template = "${preamble} SELECT 1 AS n ${postamble}"
+
+    lines = "\n".join(dot(depsort_with_sidekicks([DotTable, DotNameIdx, DotUniqueMatView]))).splitlines()
+
+    assert '"DotNameIdx" [shape=invtriangle fillcolor=gold]' in lines
+    assert '"DotUniqueMatView_uidx" [shape=invtriangle fillcolor=gold]' in lines
+
+
+@pytest.mark.unit
+def test_dot_has_a_node_style_for_every_entity_type():
+    from dbsamizdat.graphvizdot import NODE_STYLES
+    from dbsamizdat.samtypes import entitypes
+
+    assert set(NODE_STYLES) == {t.name for t in entitypes if t is not entitypes.UNDEFINED}

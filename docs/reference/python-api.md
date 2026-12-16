@@ -26,7 +26,8 @@ nuke("postgresql:///mydb", transaction_style=txstyle.DRYRUN)
     views that exist in the database are refreshed.
 
 `nuke(dburl=None, transaction_style=txstyle.JUMBO, samizdatmodules=None)`
-:   Drop every signed object in the database.
+:   Drop every signed object in the database. With `samizdatmodules`, drop only the samizdats
+    defined in or imported into those modules; anything that depends on them is dropped too (`CASCADE`).
 
 `dburl` falls back to the `DBURL` environment variable, read each time a function is called.
 To keep it in a `.env` file, load that file yourself first, for example with `python-dotenv`'s
@@ -50,8 +51,9 @@ refresh(belownodes=["shop_order"])
 :
 
 `nuke(dbconn="default", transaction_style=txstyle.JUMBO, samizdatmodules=())`
-:   With no `samizdatmodules`, samizdats are autodiscovered from `dbsamizdat_defs` modules and
-    `DBSAMIZDAT_MODULES`.
+:   With no `samizdatmodules`, `sync` and `refresh` autodiscover samizdats from
+    `dbsamizdat_defs` modules and `DBSAMIZDAT_MODULES`, and `nuke` drops every signed object.
+    With `samizdatmodules`, each works on the samizdats defined in or imported into those modules.
 
 ## Lower level
 

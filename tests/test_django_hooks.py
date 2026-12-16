@@ -218,6 +218,22 @@ def test_django_api_sync_refresh_and_nuke(django_setup, clean_db):
     assert signed_objects() == []
 
 
+def test_django_api_nuke_with_modules_drops_only_those_modules_samizdats(django_setup, clean_db):
+    from dbsamizdat import SamizdatView
+    from dbsamizdat.django_api import nuke
+    from dbsamizdat.runner import cmd_sync
+    from tests.test_modules.module_with_matview import MatViewInModule
+
+    class DjangoViewOutsideTheModule(SamizdatView):
+        sql_template = "${preamble} SELECT 2 AS two ${postamble}"
+
+    cmd_sync(clean_db, [MatViewInModule, DjangoViewOutsideTheModule])
+
+    nuke(samizdatmodules=("tests.test_modules.module_with_matview",))
+
+    assert signed_objects() == ["DjangoViewOutsideTheModule"]
+
+
 def test_management_command_refresh_below_a_table_finds_the_apps_samizdats(django_setup, clean_db, tmp_path):
     """
     `refresh --belownodes` must load the apps' dbsamizdat_defs itself. In a fresh process

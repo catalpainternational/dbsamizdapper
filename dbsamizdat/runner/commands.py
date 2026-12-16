@@ -243,12 +243,17 @@ def cmd_nuke(args: ArgType, samizdats: list[SamizType] | None = None):
 
     Behavior:
         - If samizdats provided: drops those
+        - Else if args.samizdatmodules names modules: drops the samizdats defined in or imported into them
+          (CASCADE still drops anything else in the database that depends on them)
         - Otherwise: drops all objects found in DB with dbsamizdat comments
         - Uses IF EXISTS to avoid errors on cascaded drops
 
     Warning:
         This is destructive! Use with caution.
     """
+    if samizdats is None and args.samizdatmodules:
+        samizdats = get_sds(args.in_django, samizdatmodules=args.samizdatmodules)
+
     with get_cursor(args) as cursor:
 
         def nukes():

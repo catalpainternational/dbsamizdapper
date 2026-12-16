@@ -6,6 +6,16 @@ from .libgraph import gen_autorefresh_edges, gen_edges, gen_unmanaged_edges, top
 from .samtypes import entitypes
 from .util import nodenamefmt
 
+# How each kind of object is drawn; every entity type needs one
+NODE_STYLES = {
+    entitypes.MATVIEW.name: '"%s" [shape=box3d fillcolor=red]',
+    entitypes.VIEW.name: '"%s" [shape=box fillcolor=grey]',
+    entitypes.FUNCTION.name: '"%s" [shape=hexagon fillcolor=olivedrab1]',
+    entitypes.TRIGGER.name: '"%s" [shape=cds fillcolor=darkorchid1]',
+    entitypes.TABLE.name: '"%s" [shape=box fillcolor=lightblue]',
+    entitypes.INDEX.name: '"%s" [shape=invtriangle fillcolor=gold]',
+}
+
 
 def dot(samizdats: Iterable[Samizdat]):
     """
@@ -20,14 +30,7 @@ def dot(samizdats: Iterable[Samizdat]):
     samerank = slice(-1, 1)
 
     def nodefmt(sd: Samizdat):
-        styles = {
-            entitypes.MATVIEW.name: '"%s" [shape=box3d fillcolor=red]',
-            entitypes.VIEW.name: '"%s" [shape=box fillcolor=grey]',
-            entitypes.FUNCTION.name: '"%s" [shape=hexagon fillcolor=olivedrab1]',
-            entitypes.TRIGGER.name: '"%s" [shape=cds fillcolor=darkorchid1]',
-            entitypes.TABLE.name: '"%s" [shape=box fillcolor=lightblue]',
-        }
-        return styles[sd.entity_type.name] % sd
+        return NODE_STYLES[sd.entity_type.name] % sd
 
     def nice_edges(edges):
         for nodepair in edges:

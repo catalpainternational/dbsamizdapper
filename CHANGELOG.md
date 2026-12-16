@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `printdot` no longer fails with `KeyError: 'INDEX'` when the samizdats include an index, which
+  includes the one `refresh_unique_columns` adds.
+- `nuke(samizdatmodules=[...])` in `dbsamizdat.api` and `dbsamizdat.django_api` drops only the
+  samizdats defined in or imported into those modules, as documented. It used to drop every signed object in the
+  database. As before, `CASCADE` also drops anything that depends on what is dropped.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added
