@@ -55,6 +55,7 @@ testing = [
     "pytest-cov>=7.0",
     "psycopg2-binary>=2.9.10",
     "types-psycopg2",
+    "mutmut>=3.10.0",
 ]
 
 [build-system]
@@ -131,6 +132,7 @@ include = ["dbsamizdat"]
 
 [tool.pytest.ini_options]
 python_files = ["tests.py", "test_*.py"]
+testpaths = ["tests", "sample_app"]  # not mutants/, which holds mutmut's copy
 addopts = [
     "--cov=dbsamizdat",
     "--cov-report=term-missing",
@@ -173,3 +175,9 @@ fail_under = 80
 
 [tool.coverage.html]
 directory = "htmlcov"
+
+[tool.mutmut]
+# `just mutate` starts PostgreSQL and runs this; results land in mutants/ (not committed).
+source_paths = ["dbsamizdat/"]
+also_copy = ["tests/", "sample_app/", "examples/"]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "--no-cov", "-q"]

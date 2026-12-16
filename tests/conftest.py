@@ -11,6 +11,7 @@ handles transactions automatically.
 """
 
 import os
+import sys
 
 import pytest
 from dotenv import load_dotenv
@@ -244,6 +245,23 @@ def django_setup():
         yield
     except ImportError:
         pytest.skip("Django not installed")
+
+
+@pytest.fixture(autouse=True)
+def close_django_connections():
+    """
+    Close Django's connections after each test. A test that fails mid-transaction then cannot
+    hold locks that later tests wait on, and mutmut, which forks each mutant's run from the
+    process that ran the whole suite, does not hand one shared connection to every mutant.
+    """
+    yield
+    if "django.db" in sys.modules:
+        from django.conf import settings
+
+        if settings.configured:
+            from django.db import connections
+
+            connections.close_all()
 
 
 # ==================== Pytest Configuration ====================

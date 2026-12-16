@@ -62,9 +62,9 @@ def test_vprint_with_verbosity_enabled(mock_args, capsys):
 
     vprint(mock_args, "Test message", "with multiple", "args")
 
-    # Note: vprint uses flush=True which can make capsys miss some output
-    # Just verify it doesn't crash and verbosity setting is respected
-    assert mock_args.verbosity == 1
+    captured = capsys.readouterr()
+    assert captured.err == "Test message with multiple args\n"
+    assert captured.out == ""
 
 
 @pytest.mark.unit
