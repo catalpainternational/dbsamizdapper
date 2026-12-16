@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A partitioned `SamizdatTable` (`PARTITION BY ...`) is recognised in the database once created.
+  The next `sync` used to fail with "already exists", and `nuke` left the table behind.
+
 ## [0.3.1] - 2026-12-16
 
 ### Fixed

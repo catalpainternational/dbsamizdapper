@@ -79,7 +79,7 @@ def get_dbstate(
                 NULL as definition_hash
             FROM pg_catalog.pg_class c
             LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-            WHERE c.relkind = 'r'
+            WHERE c.relkind IN ('r', 'p')  -- 'p': a partitioned table
                 AND n.nspname <> 'pg_catalog'
                 AND n.nspname <> 'information_schema'
                 AND n.nspname !~ '^pg_toast'
