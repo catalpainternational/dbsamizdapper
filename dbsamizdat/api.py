@@ -11,15 +11,6 @@ from .runner import cmd_refresh as _cmd_refresh
 from .runner import cmd_sync as _cmd_sync
 from .samizdat import Samizdat
 
-try:
-    from dotenv import load_dotenv
-
-    load_dotenv()
-except ModuleNotFoundError:
-    pass
-
-DEFAULT_URL = os.environ.get("DBURL")
-
 _CMD_ARG_DEFAULTS = {
     "log_rather_than_print": True,
     "in_django": False,
@@ -28,7 +19,7 @@ _CMD_ARG_DEFAULTS = {
 
 
 def refresh(
-    dburl: str | None = DEFAULT_URL,
+    dburl: str | None = None,
     transaction_style: txstyle = txstyle.JUMBO,
     belownodes: Iterable[str | tuple | Samizdat] = (),
     samizdatmodules: list[str] | None = None,
@@ -39,18 +30,18 @@ def refresh(
     in `belownodes`.
 
     Args:
-        dburl: PostgreSQL connection string (defaults to DBURL env var)
+        dburl: PostgreSQL connection string (defaults to the DBURL environment variable at call time)
         transaction_style: Transaction discipline (default: JUMBO)
         belownodes: Filter to refresh only views depending on these nodes
         samizdatmodules: Optional list of module names to import and search for samizdats
 
     Example:
-        >>> from dbsamizdat import refresh
+        >>> from dbsamizdat.api import refresh
         >>> refresh("postgresql:///mydb", samizdatmodules=["myapp.views"])
     """
     args = ArgType(
         **_CMD_ARG_DEFAULTS,
-        dburl=dburl or DEFAULT_URL,
+        dburl=dburl or os.environ.get("DBURL"),
         txdiscipline=transaction_style.value,
         belownodes=belownodes,
         samizdatmodules=samizdatmodules or [],
@@ -59,7 +50,7 @@ def refresh(
 
 
 def sync(
-    dburl: str | None = DEFAULT_URL,
+    dburl: str | None = None,
     transaction_style: txstyle = txstyle.JUMBO,
     samizdatmodules: list[str] | None = None,
 ):
@@ -67,17 +58,17 @@ def sync(
     Sync dbsamizdat state to the DB.
 
     Args:
-        dburl: PostgreSQL connection string (defaults to DBURL env var)
+        dburl: PostgreSQL connection string (defaults to the DBURL environment variable at call time)
         transaction_style: Transaction discipline (default: JUMBO)
         samizdatmodules: Optional list of module names to import and search for samizdats
 
     Example:
-        >>> from dbsamizdat import sync
+        >>> from dbsamizdat.api import sync
         >>> sync("postgresql:///mydb", samizdatmodules=["myapp.views", "myapp.models"])
     """
     args = ArgType(
         **_CMD_ARG_DEFAULTS,
-        dburl=dburl or DEFAULT_URL,
+        dburl=dburl or os.environ.get("DBURL"),
         txdiscipline=transaction_style.value,
         samizdatmodules=samizdatmodules or [],
     )
@@ -85,7 +76,7 @@ def sync(
 
 
 def nuke(
-    dburl: str | None = DEFAULT_URL,
+    dburl: str | None = None,
     transaction_style: txstyle = txstyle.JUMBO,
     samizdatmodules: list[str] | None = None,
 ):
@@ -93,17 +84,17 @@ def nuke(
     Remove any database object tagged as samizdat.
 
     Args:
-        dburl: PostgreSQL connection string (defaults to DBURL env var)
+        dburl: PostgreSQL connection string (defaults to the DBURL environment variable at call time)
         transaction_style: Transaction discipline (default: JUMBO)
         samizdatmodules: Optional list of module names to import and search for samizdats
 
     Example:
-        >>> from dbsamizdat import nuke
+        >>> from dbsamizdat.api import nuke
         >>> nuke("postgresql:///mydb", samizdatmodules=["myapp.views"])
     """
     args = ArgType(
         **_CMD_ARG_DEFAULTS,
-        dburl=dburl or DEFAULT_URL,
+        dburl=dburl or os.environ.get("DBURL"),
         txdiscipline=transaction_style.value,
         samizdatmodules=samizdatmodules or [],
     )

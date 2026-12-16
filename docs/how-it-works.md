@@ -103,8 +103,8 @@ transaction discipline:
 
 | Discipline | Commits | Use it for |
 |---|---|---|
-| `jumbo` | once, at the end | all or nothing; the default for the Python API and for the Django `migrate` hooks |
-| `checkpoint` | after each object is created, signed and, for a materialized view, refreshed | long runs where partial progress is useful; the default for `dbsamizdat` and `manage.py dbsamizdat` |
+| `jumbo` | once, at the end | all or nothing; the default for the command line, `manage.py`, the Python API and the `migrate` hooks |
+| `checkpoint` | after each object is created, signed and, for a materialized view, refreshed | long runs where partial progress is useful |
 | `dryrun` | never (rolls back at the end) | seeing what would happen |
 
 `checkpoint` never commits an object before it is signed and, for a materialized view, populated.

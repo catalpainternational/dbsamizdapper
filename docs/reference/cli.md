@@ -28,8 +28,8 @@ samizdat classes. `DBURL` is a [libpq connection string](https://www.postgresql.
     stderr as it runs.
 
 `--txdiscipline`, `-t` `{checkpoint,jumbo,dryrun}`
-:   How to commit. `checkpoint` (the default here) commits after each object; `jumbo` commits once
-    at the end; `dryrun` rolls everything back. See [Transactions](../how-it-works.md#transactions).
+:   How to commit. `jumbo` (the default) commits once at the end; `checkpoint` commits after each
+    finished object; `dryrun` rolls everything back. See [Transactions](../how-it-works.md#transactions).
 
 `--belownodes`, `-b` `NAME…`
 :   For `refresh`: only views that depend, directly or indirectly, on these objects. Names are

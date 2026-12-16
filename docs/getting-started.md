@@ -108,5 +108,5 @@ $ dbsamizdat printdot myapp.views | dot -Tsvg > graph.svg
 
 Any [libpq connection string](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING)
 works, for example `postgresql:///mydb`, `postgresql://user@host:5432/mydb` or
-`host=db dbname=mydb`. The Python API also reads `DBURL` from the environment (and from a `.env`
-file, if `python-dotenv` is installed) when you do not pass one.
+`host=db dbname=mydb`. The Python API reads `DBURL` from the environment when you do not pass
+one.

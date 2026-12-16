@@ -25,8 +25,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A new materialized view is filled straight after it is created, not after everything else.
   If it calls a function that reads another samizdat, list that samizdat in the function's
   `deps_on`, or the first refresh fails.
+- `dbsamizdat` and `manage.py dbsamizdat` (including `call_command`) now run `sync`, `refresh`
+  and `nuke` as one transaction by default, as the Python API and the `migrate` hooks already
+  did, so a failure part-way changes nothing. A `refresh` of many views now keeps their locks
+  until the last one is done. Pass `--txdiscipline checkpoint` for the old behaviour.
+- Importing `dbsamizdat.api` no longer loads a `.env` file. It used to, but only when
+  `python-dotenv` happened to be installed, and only a `.env` found above where dbsamizdat
+  itself was installed. Call `load_dotenv()` yourself if you keep `DBURL` there. `DBURL` is now
+  read each time an API function is called, so setting it after the import works, and
+  `dbsamizdat.api.DEFAULT_URL` is gone.
 
 ### Fixed
+- `dbsamizdat.api.refresh()` (and the runner's `cmd_refresh`) without `samizdatmodules`
+  refreshed nothing outside Django; like `sync()`, it now refreshes the samizdats the program
+  has imported.
+- `refresh --belownodes` failed with a missing-dependency error when a materialized view called
+  a function whose arguments were written with type names PostgreSQL spells differently
+  (`INT` for `integer`).
 - `printdot` drew a disconnected graph with Python class names, and `sync`/`diff` output named
   objects as `<class '…'>`; both use database names again.
 - `manage.py dbsamizdat refresh`, `diff` and `printdot` found no objects, so `refresh` did
@@ -41,10 +56,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - With `DBSAMIZDAT_SMART_MIGRATIONS = True`, every `migrate` that had migrations to run
   crashed before running them.
 - A dependency cycle raised a second error while printing itself instead of naming the objects.
-- A sync that failed part-way with the `checkpoint` discipline (the default for the command line
-  and `manage.py dbsamizdat`) left its new materialized views committed but empty, and later
-  syncs never filled them. Each is now committed only once filled. A view already left empty
-  this way stays empty until the next `refresh`.
+- A sync that failed part-way with the `checkpoint` discipline (until now the default for the
+  command line and `manage.py dbsamizdat`) left its new materialized views committed but
+  empty, and later syncs never filled them. Each is now committed only once filled. A view
+  already left empty this way stays empty until the next `refresh`.
 - `manage.py dbsamizdat refresh --belownodes …` failed with "Unknown rootnodes", and apps listed
   in `INSTALLED_APPS` by their `AppConfig` path stopped autodiscovery with an error.
 - A function head written out after `${preamble}` now gets a hint in the error message.

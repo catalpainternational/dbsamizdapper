@@ -96,7 +96,7 @@ if __name__ == "__main__":
     print("To sync these samizdats, run:")
     print("  python -m dbsamizdat.runner sync postgresql:///mydb examples.simple_example")
     print("\nOr use the library API:")
-    print("  from dbsamizdat import sync")
+    print("  from dbsamizdat.api import sync")
     print("  sync('postgresql:///mydb', samizdatmodules=['examples.simple_example'])")
     print("\nNote: When writing PostgreSQL functions, use $BODY$ instead of $$")
     print("      because $$ clashes with Python's template processing.")

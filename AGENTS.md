@@ -18,6 +18,9 @@ Use `uv run …` for anything else; never `pip install` into `.venv`.
 
 ## Rules
 
+- **Merging.** A pull request here merges once CI is green on its head and a review loop has come
+  back clean, without waiting for an approving GitHub review; the maintainer still says yes to
+  each merge. Merge with a merge commit, so stacked branches keep their bases and need no rebase.
 - **Public API is fixed unless agreed.** Other projects (partisipa-import among them) rely on
   the class names and attributes, the `sql_template` placeholders, `dbsamizdat.api`,
   `dbsamizdat.django_api`, the `dbsamizdat.runner` commands and the CLI. Changing any of them

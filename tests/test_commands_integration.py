@@ -533,3 +533,88 @@ def test_a_materialized_view_whose_first_refresh_fails_is_not_left_behind(clean_
     clean_db.txdiscipline = "jumbo"
     with get_cursor(clean_db) as cursor:
         assert [state.viewname for state in get_dbstate(cursor)] == []
+
+
+@pytest.mark.integration
+def test_api_refresh_with_no_modules_refreshes_imported_views(clean_db, tmp_path):
+    """
+    Outside Django, `api.sync()` with no modules uses the samizdats the program has imported;
+    `api.refresh()` used to refresh nothing in the same situation. It runs in a fresh process,
+    because this one has imported test classes whose names clash.
+    """
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = tmp_path / "sync_then_refresh.py"
+    script.write_text(
+        "from dbsamizdat import SamizdatMaterializedView\n"
+        "from dbsamizdat.api import refresh, sync\n"
+        "from dbsamizdat.runner import ArgType, get_cursor\n"
+        "\n"
+        "class RefreshStamp(SamizdatMaterializedView):\n"
+        '    sql_template = "${preamble} SELECT clock_timestamp() AS made ${postamble}"\n'
+        "\n"
+        "def made():\n"
+        "    with get_cursor(ArgType(txdiscipline='jumbo')) as cursor:\n"
+        "        cursor.execute('SELECT made FROM \"RefreshStamp\"')\n"
+        "        return cursor.fetchone()[0]\n"
+        "\n"
+        "sync()\n"
+        "before = made()\n"
+        "refresh()\n"
+        "print(made() > before)\n"
+    )
+    run = subprocess.run(
+        [sys.executable, str(script)],
+        check=False,
+        cwd=Path(__file__).parent.parent,
+        env={**os.environ, "DBURL": clean_db.dburl},
+        capture_output=True,
+        text=True,
+    )
+
+    assert (run.returncode, run.stdout.strip(), run.stderr.strip().splitlines()[-1:]) == (0, "True", [])
+
+
+@pytest.mark.integration
+def test_refresh_with_no_modules_keeps_functions_written_in_other_type_names(clean_db, tmp_path):
+    """
+    A function's arguments read back from PostgreSQL say "x integer" where the class says
+    "x INT". Picking the imported samizdats that are in the database must still keep it, or a
+    materialized view that calls it is refused as depending on something missing.
+    """
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = tmp_path / "function_dependency.py"
+    script.write_text(
+        "from dbsamizdat import SamizdatFunction, SamizdatMaterializedView\n"
+        "from dbsamizdat.api import refresh, sync\n"
+        "\n"
+        "class DoubleIt(SamizdatFunction):\n"
+        '    function_arguments_signature = "x INT"\n'
+        '    sql_template = "${preamble} RETURNS int AS $BODY$ SELECT x * 2 $BODY$ LANGUAGE sql IMMUTABLE;"\n'
+        "\n"
+        "class UsesDoubleIt(SamizdatMaterializedView):\n"
+        "    deps_on = {DoubleIt}\n"
+        '    sql_template = """${preamble} SELECT "public"."DoubleIt"(2) AS four ${postamble}"""\n'
+        "\n"
+        "sync()\n"
+        "refresh()\n"
+        "refresh(belownodes=[DoubleIt])\n"
+        "print('refreshed')\n"
+    )
+    run = subprocess.run(
+        [sys.executable, str(script)],
+        check=False,
+        cwd=Path(__file__).parent.parent,
+        env={**os.environ, "DBURL": clean_db.dburl},
+        capture_output=True,
+        text=True,
+    )
+
+    assert (run.returncode, run.stdout.strip(), run.stderr.strip().splitlines()[-1:]) == (0, "refreshed", [])

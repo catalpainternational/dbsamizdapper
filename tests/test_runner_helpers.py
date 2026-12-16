@@ -260,7 +260,15 @@ def test_argtype_default_values():
     assert args.in_django is False
     assert args.log_rather_than_print is True
     assert args.dbconn == "default"
-    # dburl comes from environment, may be None
+
+
+@pytest.mark.unit
+def test_argtype_reads_dburl_when_made(monkeypatch):
+    monkeypatch.setenv("DBURL", "postgresql:///set-later")
+    assert ArgType().dburl == "postgresql:///set-later"
+    assert ArgType(dburl="postgresql:///given").dburl == "postgresql:///given"
+    monkeypatch.delenv("DBURL")
+    assert ArgType().dburl is None
 
 
 @pytest.mark.unit

@@ -44,18 +44,14 @@ def cmd_refresh(args: ArgType):
 
         # Get database state first to filter autodiscovery results
         db_state = list(get_dbstate(cursor))
-        # Build set of FQTuples from database state for filtering
-        db_fqs = set()
-        for s in db_state:
-            # For functions, args contains the signature
-            if s.objecttype == "FUNCTION" and s.args:
-                db_fqs.add(FQTuple(schema=s.schemaname, object_name=s.viewname, args=s.args))
-            else:
-                db_fqs.add(FQTuple(schema=s.schemaname, object_name=s.viewname))
+        # Schema and name only: PostgreSQL gives a function's arguments back in its own spelling
+        # ("x integer" for "x INT"), so comparing them would drop functions that are there
+        db_names = {(s.schemaname, s.viewname) for s in db_state}
 
-        # If belownodes is specified, we need the dependency graph even if samizdatmodules=[]
-        # Use autodiscovery but filter to only samizdats that exist in the database
-        if args.belownodes and samizdatmodules == []:
+        # No modules given: as in cmd_sync, use the samizdats this program has imported (in
+        # Django, the apps' definitions), keeping only those in the database so that unrelated
+        # classes with clashing names do not stop the refresh
+        if samizdatmodules == []:
             # Get all samizdats from autodiscovery (without sanity_check to avoid NameClashError)
             from ..libgraph import depsort_with_sidekicks
             from ..loader import autodiscover_samizdats, get_samizdats
@@ -63,7 +59,7 @@ def cmd_refresh(args: ArgType):
             # In Django, load the apps' definitions: nothing may have imported them yet
             all_samizdats = set(autodiscover_samizdats() if args.in_django else get_samizdats())
             # Filter to only those that exist in the database (avoids NameClashError from test classes)
-            filtered_samizdats = {sd for sd in all_samizdats if sd.fq() in db_fqs}
+            filtered_samizdats = {sd for sd in all_samizdats if (sd.fq().schema, sd.fq().object_name) in db_names}
             # Now run sanity_check and sorting on the filtered set
             from ..libgraph import sanity_check
 

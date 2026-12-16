@@ -69,34 +69,29 @@ def test_nuke_with_module_names():
 
 
 @pytest.mark.unit
-def test_api_functions_use_default_dburl():
-    """Test that API functions use DBURL env var when dburl not provided"""
-    original_dburl = os.environ.get("DBURL")
-    try:
-        os.environ["DBURL"] = "postgresql:///default"
-        # Need to reload the module to pick up new env var
-        import importlib
+@pytest.mark.parametrize("function", [sync, refresh, nuke])
+def test_api_functions_read_dburl_when_called(function, monkeypatch):
+    """DBURL set after dbsamizdat.api was imported is the one used."""
+    monkeypatch.setenv("DBURL", "postgresql:///set-after-import")
+    with patch(f"dbsamizdat.api._cmd_{function.__name__}") as command:
+        function()
+    assert command.call_args[0][0].dburl == "postgresql:///set-after-import"
 
-        import dbsamizdat.api
 
-        importlib.reload(dbsamizdat.api)
-        from dbsamizdat.api import sync as reloaded_sync
+@pytest.mark.unit
+def test_importing_the_api_does_not_load_a_dotenv_file(monkeypatch):
+    import importlib
+    import sys
+    import types
 
-        with patch("dbsamizdat.api._cmd_sync") as mock_sync:
-            reloaded_sync()
-            args = mock_sync.call_args[0][0]
-            assert args.dburl == "postgresql:///default"
-    finally:
-        if original_dburl:
-            os.environ["DBURL"] = original_dburl
-        elif "DBURL" in os.environ:
-            del os.environ["DBURL"]
-        # Reload module to restore original state
-        import importlib
+    import dbsamizdat.api
 
-        import dbsamizdat.api
-
-        importlib.reload(dbsamizdat.api)
+    calls = []
+    fake_dotenv = types.ModuleType("dotenv")
+    fake_dotenv.load_dotenv = lambda *args, **kwargs: calls.append("load_dotenv")  # ty: ignore[unresolved-attribute]
+    monkeypatch.setitem(sys.modules, "dotenv", fake_dotenv)
+    importlib.reload(dbsamizdat.api)
+    assert calls == []
 
 
 @pytest.mark.unit
@@ -126,7 +121,7 @@ def test_api_functions_with_none_dburl():
         with patch("dbsamizdat.api._cmd_sync") as mock_sync:
             sync(None)
             args = mock_sync.call_args[0][0]
-            # Should use DEFAULT_URL which is None when DBURL not set
+            # With DBURL unset there is no URL to fall back to
             assert args.dburl is None
     finally:
         if original_dburl:

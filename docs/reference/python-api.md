@@ -22,13 +22,15 @@ nuke("postgresql:///mydb", transaction_style=txstyle.DRYRUN)
 
 `refresh(dburl=None, transaction_style=txstyle.JUMBO, belownodes=(), samizdatmodules=None)`
 :   Refresh materialized views in dependency order. `belownodes` takes names, tuples or classes.
-    Give `samizdatmodules`: without them there is nothing to refresh unless `belownodes` is set.
+    Without `samizdatmodules`, as with `sync`, every samizdat class imported so far is used; only
+    views that exist in the database are refreshed.
 
 `nuke(dburl=None, transaction_style=txstyle.JUMBO, samizdatmodules=None)`
 :   Drop every signed object in the database.
 
-`dburl` falls back to the `DBURL` environment variable. Importing `dbsamizdat.api` loads a `.env`
-file into the environment if `python-dotenv` is installed, and reads `DBURL` at that moment.
+`dburl` falls back to the `DBURL` environment variable, read each time a function is called.
+To keep it in a `.env` file, load that file yourself first, for example with `python-dotenv`'s
+`load_dotenv()`.
 
 ## `dbsamizdat.django_api`
 
