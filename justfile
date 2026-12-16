@@ -132,6 +132,19 @@ docs:
 docs-build:
     uv run --group docs zensical build --clean
 
+# Tag the version in pyproject.toml on main and push it; .github/workflows/publish.yml publishes it
+release:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    git fetch --quiet origin main
+    [ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first." >&2; exit 1; }
+    [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "Check out an up-to-date main first." >&2; exit 1; }
+    version="$(uv run --no-project python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "The Publish workflow only takes X.Y.Z versions, not $version." >&2; exit 1; }
+    echo "Tagging $version and pushing it; the Publish workflow takes it to PyPI."
+    git tag "$version"
+    git push origin "refs/tags/$version"
+
 # Remove caches and reports
 clean:
     rm -rf site mutants .pytest_cache htmlcov .coverage coverage.xml .ruff_cache .venvs

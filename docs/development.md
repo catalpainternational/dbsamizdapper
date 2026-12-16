@@ -112,4 +112,8 @@ The other versions are covered by `just test-matrix` before release.
 1. Update `version` in `pyproject.toml` and move the *Unreleased* notes in `CHANGELOG.md`
    under the new version.
 2. `just test-matrix`, `just ci` and `just audit` pass.
-3. Tag `X.Y.Z` on `main`, then `uv build` and `uv publish`.
+3. Merge that change, then run `just release` on an up-to-date `main`. It tags `X.Y.Z` (no
+   `v`) and pushes the tag, and the *Publish* workflow builds and uploads it to PyPI with
+   trusted publishing. The workflow refuses a tag that is not on `main` or does not match the
+   version in `pyproject.toml`.
+4. Add a GitHub release for the tag, with the version's changelog section as its notes.
