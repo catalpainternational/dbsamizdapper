@@ -618,3 +618,23 @@ def test_refresh_with_no_modules_keeps_functions_written_in_other_type_names(cle
     )
 
     assert (run.returncode, run.stdout.strip(), run.stderr.strip().splitlines()[-1:]) == (0, "refreshed", [])
+
+
+@pytest.mark.integration
+def test_api_nuke_with_modules_drops_only_those_modules_samizdats(clean_db, monkeypatch):
+    """api.nuke(samizdatmodules=...) used to drop every signed object, whatever module it came from"""
+    from dbsamizdat.api import nuke
+    from dbsamizdat.libdb import get_dbstate
+    from dbsamizdat.runner import get_cursor
+    from tests.test_modules.module_with_matview import MatViewInModule
+
+    class ViewOutsideTheModule(SamizdatView):
+        sql_template = "${preamble} SELECT 2 AS two ${postamble}"
+
+    cmd_sync(clean_db, [MatViewInModule, ViewOutsideTheModule])
+
+    nuke(clean_db.dburl, samizdatmodules=["tests.test_modules.module_with_matview"])
+
+    with get_cursor(clean_db) as cursor:
+        remaining = {s.viewname for s in get_dbstate(cursor) if s.commentcontent is not None}
+    assert remaining == {"ViewOutsideTheModule"}
