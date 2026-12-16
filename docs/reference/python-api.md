@@ -27,8 +27,9 @@ nuke("postgresql:///mydb", transaction_style=txstyle.DRYRUN)
 `nuke(dburl=None, transaction_style=txstyle.JUMBO, samizdatmodules=None)`
 :   Drop every signed object in the database.
 
-`dburl` falls back to the `DBURL` environment variable. Importing `dbsamizdat.api` loads a `.env`
-file into the environment if `python-dotenv` is installed, and reads `DBURL` at that moment.
+`dburl` falls back to the `DBURL` environment variable, read each time a function is called.
+To keep it in a `.env` file, load that file yourself first, for example with `python-dotenv`'s
+`load_dotenv()`.
 
 ## `dbsamizdat.django_api`
 

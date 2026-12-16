@@ -29,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `nuke` as one transaction by default, as the Python API and the `migrate` hooks already
   did, so a failure part-way changes nothing. A `refresh` of many views now keeps their locks
   until the last one is done. Pass `--txdiscipline checkpoint` for the old behaviour.
+- Importing `dbsamizdat.api` no longer loads a `.env` file. It used to, but only when
+  `python-dotenv` happened to be installed, and only a `.env` found above where dbsamizdat
+  itself was installed. Call `load_dotenv()` yourself if you keep `DBURL` there. `DBURL` is now
+  read each time an API function is called, so setting it after the import works, and
+  `dbsamizdat.api.DEFAULT_URL` is gone.
 
 ### Fixed
 - `printdot` drew a disconnected graph with Python class names, and `sync`/`diff` output named

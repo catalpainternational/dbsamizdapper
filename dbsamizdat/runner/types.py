@@ -40,7 +40,7 @@ class ArgType(argparse.Namespace):
         in_django: Whether running in Django context
         log_rather_than_print: Use logging instead of print statements
         dbconn: Django database connection name
-        dburl: PostgreSQL connection string
+        dburl: PostgreSQL connection string (defaults to the DBURL environment variable)
         samizdatmodules: List of module names containing samizdat classes
     """
 
@@ -50,5 +50,10 @@ class ArgType(argparse.Namespace):
     in_django: bool = False
     log_rather_than_print: bool = True
     dbconn: str = "default"
-    dburl: str | None = os.environ.get("DBURL")
+    dburl: str | None = None
     samizdatmodules: list[str] = []
+
+    def __init__(self, **kwargs: Any) -> None:
+        # Read DBURL when the arguments are made, not when this module is imported.
+        kwargs.setdefault("dburl", os.environ.get("DBURL"))
+        super().__init__(**kwargs)
