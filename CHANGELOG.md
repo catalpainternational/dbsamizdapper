@@ -7,7 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Every command except `nuke` chooses its samizdats by one rule (see the Python API page). With no
+  modules named (`None`, `[]` or `()`), outside Django, `diff`, `printdot` and `get_sds` now use
+  every samizdat class imported so far, as `sync` already did. They used to use none, so `diff`
+  reported every synced object as extra.
+- `refresh` with no modules named now always keeps only the samizdats already in the database,
+  as the management command already did. This also applies to `django_api.refresh()` and to
+  `cmd_refresh` given `None`. Between a deploy and the next `sync`, a refresh whose code now
+  depends on something not yet synced stops with `DanglingReferenceError`, as the management
+  command already did; run `sync` first.
+
 ### Fixed
+- With `DBSAMIZDAT_SMART_MIGRATIONS`, the pre-migrate check compares the database with the apps'
+  samizdats, the ones post-migrate syncs. It used to use every samizdat class the program had
+  imported, so a class outside the apps could stop the migration or make it drop everything.
 - A partitioned `SamizdatTable` (`PARTITION BY ...`) is recognised in the database once created.
   The next `sync` used to fail with "already exists", and `nuke` left the table behind.
 

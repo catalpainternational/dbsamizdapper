@@ -68,6 +68,18 @@ from dbsamizdat.runner import ArgType, cmd_sync
 cmd_sync(ArgType(dburl="postgresql:///test", txdiscipline="jumbo"), [OpenOrders, DailyTotals])
 ```
 
+Every command except `nuke` chooses its samizdats the same way, and `get_sds(in_django, samizdats, samizdatmodules)`
+in `dbsamizdat.runner` returns that choice, checked and in dependency order. The first source given
+wins:
+
+1. an explicit list of classes;
+2. the modules named in `samizdatmodules`;
+3. in Django, the apps' `dbsamizdat_defs` modules and `DBSAMIZDAT_MODULES`;
+4. outside Django, every samizdat class imported so far.
+
+An empty `samizdatmodules`, `[]` or `()`, means no modules were named, the same as `None`.
+`refresh` with no modules named keeps only the samizdats already in the database.
+
 ## Exceptions
 
 All live in `dbsamizdat.exceptions` and inherit from `SamizdatException`.

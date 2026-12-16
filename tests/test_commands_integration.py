@@ -4,8 +4,6 @@ Integration tests for command functions (cmd_sync, cmd_refresh, cmd_nuke, cmd_di
 These tests require a database connection and test the full command execution flow.
 """
 
-from contextlib import suppress
-
 import pytest
 
 from dbsamizdat.runner import cmd_diff, cmd_nuke, cmd_refresh, cmd_sync, get_cursor
@@ -355,53 +353,22 @@ def test_cmd_nuke_with_specific_samizdats_leaves_the_others(clean_db):
 
 
 @pytest.mark.integration
-def test_cmd_diff_shows_no_differences_when_synced(clean_db, capsys):
-    """Test that cmd_diff shows no differences when DB matches code"""
+def test_cmd_diff_with_modules_says_whether_the_database_matches(clean_db):
+    """diff exits 0 when the named modules' samizdats are all in the database, 102 when one is missing"""
     args = clean_db
-    args.samizdatmodules = []
+    args.samizdatmodules = ["tests.test_modules.module_with_matview"]
+    cmd_sync(args)
 
-    # Sync views
-    cmd_sync(args, [BaseView, DependentView])
+    with pytest.raises(SystemExit) as exited:
+        cmd_diff(args)
+    assert exited.value.code == 0
 
-    # cmd_diff discovers all samizdats from codebase, not just synced ones
-    # So it will find differences unless we sync ALL discovered samizdats
-    # For this test, we just verify cmd_diff doesn't crash
-    with get_cursor(args):
-        # cmd_diff calls exit() which raises SystemExit
-        # We suppress it to verify the function completes
-        with suppress(SystemExit):
-            cmd_diff(args)
-
-    # Capture output
-    captured = capsys.readouterr()
-    # cmd_diff should produce some output
-    assert len(captured.out) >= 0  # May be empty or have output
-
-
-@pytest.mark.integration
-def test_cmd_diff_shows_differences_when_unsynced(clean_db, capsys):
-    """Test that cmd_diff detects differences between DB and code"""
-    args = clean_db
-    args.samizdatmodules = []
-
-    # Create views
-    cmd_sync(args, [BaseView, DependentView])
-
-    # Manually drop one view
     with get_cursor(args) as cursor:
-        cursor.execute('DROP VIEW IF EXISTS "DependentView" CASCADE')
+        cursor.execute('DROP MATERIALIZED VIEW "MatViewInModule"')
 
-    # cmd_diff discovers all samizdats from codebase
-    # It will detect that DependentView is missing from DB
-    with get_cursor(args):
-        # cmd_diff calls exit() which raises SystemExit
-        with suppress(SystemExit):
-            cmd_diff(args)
-
-    # Capture output - should show differences
-    captured = capsys.readouterr()
-    # cmd_diff should produce output indicating differences
-    assert len(captured.out) >= 0  # May have output about differences
+    with pytest.raises(SystemExit) as exited:
+        cmd_diff(args)
+    assert exited.value.code == 102
 
 
 # ==================== Transaction Discipline Tests ====================
@@ -618,6 +585,54 @@ def test_refresh_with_no_modules_keeps_functions_written_in_other_type_names(cle
     )
 
     assert (run.returncode, run.stdout.strip(), run.stderr.strip().splitlines()[-1:]) == (0, "refreshed", [])
+
+
+@pytest.mark.integration
+def test_diff_printdot_and_get_sds_with_no_modules_use_the_imported_samizdats(clean_db, tmp_path):
+    """
+    Outside Django, an empty module list means "none named", as it does for sync and refresh:
+    the samizdats the program has imported. diff, printdot and get_sds used to take it as
+    "nothing", so diff called every synced object extra. It runs in a fresh process, because
+    this one has imported test classes whose names clash.
+    """
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = tmp_path / "diff_after_sync.py"
+    script.write_text(
+        "from dbsamizdat import SamizdatView\n"
+        "from dbsamizdat.api import sync\n"
+        "from dbsamizdat.runner import ArgType, cmd_diff, cmd_printdot, get_sds\n"
+        "\n"
+        "class OnlyView(SamizdatView):\n"
+        '    sql_template = "${preamble} SELECT 1 AS one ${postamble}"\n'
+        "\n"
+        "sync()\n"
+        "print([sd.__name__ for sd in get_sds(samizdatmodules=[])])\n"
+        "cmd_printdot(ArgType(samizdatmodules=[]))\n"
+        "try:\n"
+        "    cmd_diff(ArgType(txdiscipline='jumbo', samizdatmodules=[], verbosity=0))\n"
+        "except SystemExit as exited:\n"
+        "    print('diff exit', exited.code)\n"
+    )
+    run = subprocess.run(
+        [sys.executable, str(script)],
+        check=False,
+        cwd=Path(__file__).parent.parent,
+        env={**os.environ, "DBURL": clean_db.dburl},
+        capture_output=True,
+        text=True,
+    )
+
+    lines = run.stdout.strip().splitlines()
+    assert (run.returncode, lines[0], '"OnlyView" [shape=box fillcolor=grey]' in lines, lines[-1]) == (
+        0,
+        "['OnlyView']",
+        True,
+        "diff exit 0",
+    ), run.stderr
 
 
 @pytest.mark.integration
