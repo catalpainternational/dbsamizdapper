@@ -45,7 +45,7 @@ def refresh(
         samizdatmodules: Optional list of module names to import and search for samizdats
 
     Example:
-        >>> from dbsamizdat import refresh
+        >>> from dbsamizdat.api import refresh
         >>> refresh("postgresql:///mydb", samizdatmodules=["myapp.views"])
     """
     args = ArgType(
@@ -72,7 +72,7 @@ def sync(
         samizdatmodules: Optional list of module names to import and search for samizdats
 
     Example:
-        >>> from dbsamizdat import sync
+        >>> from dbsamizdat.api import sync
         >>> sync("postgresql:///mydb", samizdatmodules=["myapp.views", "myapp.models"])
     """
     args = ArgType(
@@ -98,7 +98,7 @@ def nuke(
         samizdatmodules: Optional list of module names to import and search for samizdats
 
     Example:
-        >>> from dbsamizdat import nuke
+        >>> from dbsamizdat.api import nuke
         >>> nuke("postgresql:///mydb", samizdatmodules=["myapp.views"])
     """
     args = ArgType(
