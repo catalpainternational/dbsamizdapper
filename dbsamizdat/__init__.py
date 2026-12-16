@@ -1,5 +1,6 @@
 from .samizdat import (
     SamizdatFunction,
+    SamizdatIndex,
     SamizdatMaterializedModel,
     SamizdatMaterializedQuerySet,
     SamizdatMaterializedView,
@@ -13,6 +14,7 @@ from .samtypes import entitypes
 
 __all__ = [
     "SamizdatFunction",
+    "SamizdatIndex",
     "SamizdatMaterializedModel",
     "SamizdatMaterializedQuerySet",
     "SamizdatMaterializedView",

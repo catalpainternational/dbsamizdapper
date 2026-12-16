@@ -8,6 +8,7 @@ from typing import Any, TypeGuard
 from dbsamizdat.samizdat import (
     Samizdat,
     SamizdatFunction,
+    SamizdatIndex,
     SamizdatMaterializedModel,
     SamizdatMaterializedQuerySet,
     SamizdatMaterializedView,
@@ -45,6 +46,7 @@ def filter_sds(inputklass: Any) -> TypeGuard[SamizType]:
     """
     subclasses_of = (
         SamizdatFunction,
+        SamizdatIndex,
         SamizdatMaterializedModel,
         SamizdatMaterializedQuerySet,
         SamizdatMaterializedView,

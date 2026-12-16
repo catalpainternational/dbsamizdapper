@@ -10,6 +10,7 @@ classDiagram
     Samizdat <|-- SamizdatTable
     Samizdat <|-- SamizdatFunction
     Samizdat <|-- SamizdatTrigger
+    Samizdat <|-- SamizdatIndex
     Samizdat <|-- SamizdatMaterializedView
     Samizdat <|-- SamizdatQuerySet
     SamizdatQuerySet <|-- SamizdatModel
@@ -33,6 +34,7 @@ classDiagram
     class SamizdatMaterializedView {
         refresh_concurrently = False
         refresh_triggers = set()
+        refresh_unique_columns = ()
         refresh()
     }
     class SamizdatFunction {
@@ -44,6 +46,11 @@ classDiagram
     class SamizdatTrigger {
         on_table
         condition
+    }
+    class SamizdatIndex {
+        on_table
+        unique = False
+        method = "btree"
     }
     class SamizdatQuerySet {
         queryset
@@ -65,11 +72,15 @@ classDiagram
 | `unlogged` | `SamizdatTable` | `False` | Create an `UNLOGGED` table. |
 | `refresh_concurrently` | materialized views | `False` | Refresh with `CONCURRENTLY`. |
 | `refresh_triggers` | materialized views | `set()` | Tables whose changes refresh the view. |
+| `refresh_unique_columns` | materialized views | `()` | With `refresh_concurrently`, the columns of the unique index it needs; created for you. |
 | `function_arguments_signature` | `SamizdatFunction` | `""` | The identifying argument types. |
 | `function_arguments` | `SamizdatFunction` | the signature | Full argument list, if different. |
 | `function_name` | `SamizdatFunction` | class name | Name in the database. |
 | `on_table` | `SamizdatTrigger` | *required* | The table the trigger is on. |
 | `condition` | `SamizdatTrigger` | *required* | `BEFORE INSERT`, `AFTER UPDATE OR DELETE`, … |
+| `on_table` | `SamizdatIndex` | *required* | The table or materialized view the index is on. |
+| `unique` | `SamizdatIndex` | `False` | Create a `UNIQUE` index. |
+| `method` | `SamizdatIndex` | `"btree"` | Index method: `btree`, `gin`, `gist`, `brin`, `hash`. |
 | `queryset` | queryset and model classes | *required* | The Django queryset to select from. |
 | `model` | model classes | *required* | Unmanaged Django model; the view takes its `db_table` as name. |
 

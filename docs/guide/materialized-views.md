@@ -72,13 +72,20 @@ readers carry on. PostgreSQL requires a unique index on the view for that, and d
 on a view that has never been populated, so the first refresh after `sync` creates the view is
 always a plain one.
 
+Name the columns that identify a row in `refresh_unique_columns`, and (with `refresh_concurrently`
+on) dbsamizdat creates that
+unique index for you (as `DailyTotals_uidx`) and recreates it whenever the view is rebuilt:
+
 ```python
 class DailyTotals(SamizdatMaterializedView):
     refresh_concurrently = True
+    refresh_unique_columns = ("day",)
     sql_template = """
         ${preamble}
         SELECT date_trunc('day', placed_at) AS day, sum(amount) AS total FROM orders GROUP BY 1
-        ${postamble};
-        CREATE UNIQUE INDEX ON ${samizdatname} (day);
+        ${postamble}
     """
 ```
+
+Writing `CREATE UNIQUE INDEX ON ${samizdatname} (day);` after `${postamble}` in the template
+works too.
