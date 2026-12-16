@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `SamizdatIndex` manages an index like any other samizdat. Only indexes dbsamizdat created are
+  touched; primary keys and hand-made indexes are left alone.
+- `refresh_unique_columns` on a materialized view with `refresh_concurrently` creates the
+  unique index that a concurrent refresh needs, and recreates it whenever the view is rebuilt.
+
 ### Breaking
 - Requires Python 3.13 or later (3.13, 3.14 and 3.15 are tested).
 - The `django` extra requires Django 5.2.17 or later; Django 4.2 is out of support and has

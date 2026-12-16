@@ -124,7 +124,7 @@ def get_dbstate(
             JOIN pg_catalog.pg_class ic ON ic.oid = i.indexrelid
             JOIN pg_catalog.pg_namespace n ON n.oid = ic.relnamespace
             JOIN pg_catalog.pg_class tc ON tc.oid = i.indrelid
-            WHERE ic.relkind = 'i'
+            WHERE ic.relkind IN ('i', 'I')  -- 'I': an index on a partitioned table
                 AND n.nspname <> 'pg_catalog'
                 AND n.nspname <> 'information_schema'
                 AND n.nspname !~ '^pg_toast'

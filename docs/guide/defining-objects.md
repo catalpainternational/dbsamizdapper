@@ -111,6 +111,7 @@ refreshed straight after creation. It has two extra attributes, covered in
 |---|---|---|
 | `refresh_concurrently` | `False` | Refresh with `CONCURRENTLY` (except the first refresh after creation). Needs a unique index. |
 | `refresh_triggers` | `set()` | Tables whose changes refresh this view automatically. |
+| `refresh_unique_columns` | `()` | With `refresh_concurrently`, the columns of the unique index it needs; dbsamizdat creates it. |
 
 ## Tables
 
@@ -130,6 +131,32 @@ class ImportBatch(SamizdatTable):
     A changed template is a new definition, so `sync` drops the old table (with `CASCADE`) and
     creates the new one. Use samizdat tables for scratch and cache data that can be rebuilt,
     not for anything you need to keep.
+
+## Indexes
+
+`SamizdatIndex` creates an index on `on_table`, in that table's schema. `${preamble}` holds
+`CREATE [UNIQUE] INDEX "name" ON table USING method`, so the template continues with the columns
+and any `WHERE`:
+
+```python
+class OrdersByCustomer(SamizdatIndex):
+    on_table = "orders"
+    unique = False  # True for CREATE UNIQUE INDEX
+    method = "btree"  # or gin, gist, brin, hash
+    sql_template = "${preamble} (customer_id, placed_at) WHERE cancelled_at IS NULL"
+```
+
+For an index on another samizdat, set `on_table` to that class and list it in `deps_on`, so the
+index is created after it. Only indexes that dbsamizdat created are touched: primary keys and
+indexes made by hand or by migrations are left alone.
+
+!!! warning "Rebuilding an index has the costs of DROP INDEX and CREATE INDEX"
+    A changed definition (template, `unique`, `method` or `on_table`) drops the index with
+    `CASCADE`, which also drops any foreign key that relies on a unique index, and creates it
+    again, which blocks writes to the table while it builds. In a Django project, a `migrate`
+    that has migrations to run drops and recreates all samizdats, indexes on Django tables
+    included, unless `DBSAMIZDAT_SMART_MIGRATIONS` is on and none of the migrations uses
+    `RunSQL` or `RunPython`.
 
 ## Functions and triggers
 

@@ -11,8 +11,9 @@ These placeholders are filled in; anything else that looks like `$name` is left 
 | `SamizdatTable`, `unlogged = True` | `CREATE UNLOGGED TABLE "s"."n"` | *(empty)* | `"s"."n"` |
 | `SamizdatFunction` | `CREATE FUNCTION "s"."n"(arguments)` | *not filled in* | `"s"."n"(signature)` |
 | `SamizdatTrigger` | `CREATE TRIGGER "n" condition ON "s"."table"` | *not filled in* | `n` (bare) |
+| `SamizdatIndex` | `CREATE [UNIQUE] INDEX "n" ON "s"."table" USING method` | *not filled in* | `"s"."n"` |
 
-`s` is the class's `schema`, `n` its name. For functions, `arguments` is `function_arguments` if
+`s` is the class's `schema` (for an index, its table's schema), `n` its name. For functions, `arguments` is `function_arguments` if
 set and `function_arguments_signature` otherwise; `signature` is always
 `function_arguments_signature`.
 

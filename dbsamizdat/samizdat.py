@@ -374,16 +374,25 @@ class SamizdatIndex(Samizdat):
         return {FQTuple.fqify(n) for n in cls.deps_on_unmanaged | {cls.on_table}}
 
     @classmethod
-    def create(cls):
+    def template_substitutions(cls) -> dict[str, str]:
         target = FQTuple.fqify(cls.on_table).db_object_identity()
         unique = "UNIQUE " if cls.unique else ""
-        # Index name is unqualified in CREATE INDEX (schema follows the table).
-        name = f'"{cls.get_name()}"'
-        subst = {
-            "preamble": f"CREATE {unique}INDEX {name} ON {target} USING {cls.method}",
+        # The index name is unqualified in CREATE INDEX: it goes in its table's schema
+        return {
+            "preamble": f'CREATE {unique}INDEX "{cls.get_name()}" ON {target} USING {cls.method}',
             "samizdatname": cls.db_object_identity(),
         }
-        return Template(cls.get_sql_template()).safe_substitute(subst)
+
+    @classmethod
+    def definition_hash(cls):
+        """
+        The hash of the whole CREATE INDEX statement, so that changing `unique`, `method` or
+        `on_table` (which are not in the template) is a new definition too
+        """
+        implanted = getattr(cls, "implanted_hash", None)
+        if implanted and implanted not in ("", "None"):
+            return implanted
+        return md5(cls.create().encode("utf-8"), usedforsecurity=False).hexdigest()
 
     @classmethod
     def head_id(cls):
